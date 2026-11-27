@@ -165,14 +165,19 @@
      overflow hidden clips the column flow at the card edge ... */
   #stage .log-right #move-log { flex: 1 1 0; min-height: 0; max-height: none; overflow: hidden; padding: 4px 12px; }
   /* ... Scroll fallback: the moves exceed the 5-column cap × per-column
-     capacity (perCol = floor(#move-log clientHeight / 31px live); clientH
+     capacity (perCol = floor(#move-log clientHeight / 31px live)) — only
+     possible below a stage height ≈ 332px with the banner in view (clientH
      = stageH − 84: banner 52 + top 16 + bottom 16 — the log's 4px vertical
      padding sits INSIDE the client area, and the 1px ring is a
-     layout-neutral box-shadow, so neither subtracts) — only possible below
-     a stage height ≈ 332px: 5 × floor((332 − 84)/31) = 5 × 8 = 40 ≥ 36,
-     and 331 drops to 5 × 7 = 35 < 36. Then
-     applyCanvasRect toggles .log-scroll and #move-log scrolls vertically;
-     the width stays at the 5-column cap. */
+     layout-neutral box-shadow, so neither subtracts: 5 × floor((332 − 84)/31)
+     = 5 × 8 = 40 ≥ 36, and 331 drops to 5 × 7 = 35 < 36) or ≈ 288px with the
+     banner gone (sub-635 auto-hide: clientH = stageH − 40, 5 × floor((288 −
+     40)/31) = 5 × 8 = 40 ≥ 36, and 287 drops to 5 × 7 = 35). Both thresholds
+     sit below the current 374px minimum-viewport guard — verified at 374:
+     5 × perCol = 45 (banner in view) / 50 (banner hidden), both ≥ 36 — so the
+     fallback is currently unreachable in product code, kept for the pending
+     real minimums. Then applyCanvasRect toggles .log-scroll and #move-log
+     scrolls vertically; the width stays at the 5-column cap. */
   #stage .log-right #move-log.log-scroll { overflow-y: auto; }
   /* ... as a row of explicit .log-col column wrappers: renderMoves splits
      the buttons COLUMN-MAJOR (each column fills top→bottom, then the next
@@ -200,6 +205,25 @@
      to say "0 moves"). !important beats the inline display renderMoves()
      sets for the bottom dock. */
   #stage .log-right #log-empty { display: none !important; }
+  /* Top banner: the auto-hide slide (below stage height 635 — the first
+     interaction slides it OUT OF VIEW, not out of the DOM: transform only,
+     the status/move-counter updates keep running untouched, and
+     applyCanvasRect reads the banner's LIVE rect, so the canvas top band,
+     the right-docked log top and the panel placement follow the slide;
+     clamped there so an offscreen banner costs only the 16px gap from the
+     stage top). Reduced motion -> the snap (no transition). */
+  #stage > header { transition: transform .3s ease; }
+  #stage > header.banner-hidden { transform: translateY(-100%); }
+  @media (prefers-reduced-motion: reduce) {
+    #stage > header { transition: none; }
+  }
+  /* Minimum-viewport guard: an opaque, page-matching full-screen message
+     (a SIBLING of #stage — it must show while the stage is hidden). The
+     stage itself is hidden with `visibility: hidden` (NOT display:none —
+     getBoundingClientRect must keep working so the per-frame layout code
+     stays harmless, and the app reappears instantly on grow-back). */
+  #minvp-message { display: none; }
+  #minvp-message.show { display: flex; }
 </style>
 </head>
 <body class="bg-slate-900 text-slate-100">
@@ -1273,6 +1297,12 @@
   // centers the cube in the empty space. All offsets are stage-relative
   // (the wrap is absolutely positioned inside #stage).
   const CLEARANCE = 16;
+  // Minimum-viewport guard (viewport, not stage — see checkMinViewport below):
+  // below this in either dimension a full-screen message covers the app and
+  // the stage is hidden with `visibility: hidden`. Placeholder values — to be
+  // replaced by the actual measured minimums later.
+  const MIN_STAGE_W = 374;
+  const MIN_STAGE_H = 374;
   // Right-docked Move Log band (height-only, width-independent): stage
   // height <= NARROW_LOG_FIT_MAX (784, inclusive). Above 784 the bottom dock
   // has room for the panel + a 3-row log, so it stands; at 784 and below the
@@ -1309,10 +1339,12 @@
   // Per-column capacity of the right-docked card, measured live: floor of the
   // #move-log clientHeight over the 31px row pitch (29px button + 2px gap).
   // The docked card is headerless (see the .log-right CSS), so clientH =
-  // stageH − 84 (banner 52 + top 16 + bottom 16 — the log's 4px vertical
-  // padding sits INSIDE the client area, and the 1px ring is a
-  // layout-neutral box-shadow, so neither subtracts): 700 → 616 → 19;
-  // 636 → 552 → 17; 450 → 366 → 11; 400 → 316 → 10; 320 → 236 → 7.
+  // stageH − 84 with the banner in view (banner 52 + top 16 + bottom 16 —
+  // the log's 4px vertical padding sits INSIDE the client area, and the 1px
+  // ring is a layout-neutral box-shadow, so neither subtracts): 700 → 616 →
+  // 19; 636 → 552 → 17. Sub-635 the banner auto-hides, so the top anchor is
+  // the 16px stage gap and clientH = stageH − 40: 450 → 410 → 13;
+  // 400 → 360 → 11.
   function dockedLogPerCol() {
     return Math.max(1, Math.floor(logAreaEl.clientHeight / 31));
   }
@@ -1363,7 +1395,14 @@
   function applyCanvasRect(leftBandOverride) {
     const sr = stage.getBoundingClientRect();
     const stageH = sr.height;
-    const bannerBottom = bannerEl.getBoundingClientRect().bottom - sr.top;
+    // CLAMPED to >= 0: the auto-hide banner below PANEL_FIT_MIN slides OUT
+    // of view (translateY(-100%)), so its live bottom reads at or below the
+    // stage top while offscreen — the top band, the right-docked log top and
+    // the panel placement must all treat the banner as GONE (16px gap from
+    // the stage top: canvas top ≈ 16, log top ≈ 16, pinned panel top ≈ 16).
+    // In the in-view case the clamp is a no-op (the banner always sits at
+    // top 0; its bottom only drops below the stage top while slid out).
+    const bannerBottom = Math.max(0, bannerEl.getBoundingClientRect().bottom - sr.top);
     const topBand = bannerBottom + CLEARANCE;
     let leftBand;
     if (leftBandOverride != null) {
@@ -1430,8 +1469,10 @@
       const sig = dockedLogPerCol() + 'x' + state.moves.length;
       if (sig !== dockedSplitSig) renderMoves();
       // Scroll fallback: the moves exceed the 5-column cap × per-column
-      // capacity (only possible below stage height ≈ 332 — see the
-      // .log-scroll CSS rule); the width stays at the 5-column cap.
+      // capacity (only possible below stage height ≈ 332 banner-visible /
+      // ≈ 288 banner-hidden — below the 374 minimum, so currently
+      // unreachable; see the .log-scroll CSS rule); the width stays at the
+      // 5-column cap.
       logAreaEl.classList.toggle('log-scroll', state.moves.length > 5 * dockedLogPerCol());
       wrap.style.right = (CLEARANCE + logCardEl.getBoundingClientRect().width) + 'px';
       bottomBand = 0; // the log no longer occupies the stage's bottom edge
@@ -1471,6 +1512,119 @@
   // position (CSS default shift) is off-stage, so the clamped band of 0 keeps
   // the canvas inside the stage meanwhile.
   applyCanvasRect();
+
+  /* ------------------------------------------------------------------------ *
+   *  MINIMUM-VIEWPORT GUARD (viewport too small -> full-screen message)     *
+   * ---------------------------------------------------------------------- */
+  // Bidi guard on the VIEWPORT (window.innerWidth/innerHeight — below the
+  // 1366x1276 stage caps the stage IS the viewport, so the two agree; the
+  // guard is about the window size either way): below MIN_STAGE_W/H in
+  // EITHER dimension the full-screen message (a sibling of #stage, so it
+  // shows while the stage is hidden) covers the app and #stage goes
+  // `visibility: hidden` — NOT display:none, so getBoundingClientRect keeps
+  // returning the stage's box and every per-frame layout read (and the
+  // rAF/render loop, which renders into the unchanged canvas size) stays
+  // harmless. Toggled instantly in both directions (a mode switch, no
+  // animation), at boot and on every resize (like the 784 band re-eval).
+  const minvpMsg = document.getElementById('minvp-message');
+  minvpMsg.children[1].textContent =
+    `Minimum requirement: w=${MIN_STAGE_W}px, h=${MIN_STAGE_H}px`;
+  function checkMinViewport() {
+    const tooSmall = window.innerWidth < MIN_STAGE_W || window.innerHeight < MIN_STAGE_H;
+    minvpMsg.classList.toggle('show', tooSmall);
+    stage.style.visibility = tooSmall ? 'hidden' : '';
+  }
+
+  /* ------------------------------------------------------------------------ *
+   *  TOP BANNER AUTO-HIDE (stage height < PANEL_FIT_MIN)                   *
+   * ---------------------------------------------------------------------- */
+  // Below PANEL_FIT_MIN (635 = 52 + 16 + 551 + 16 — the same measured fit
+  // bound the panel's pinning branch uses) the banner AUTO-HIDES on the
+  // first key press or pointer interaction — the same one-shot, document-
+  // level CAPTURE pattern as the drag-hint dismiss (first event wins, no
+  // propagation stopped, listeners removed). "Hide" slides the banner OUT
+  // OF VIEW (translateY(-100%), ~.3s ease; reduced motion -> snap) — it
+  // stays in the DOM, so the status/move-counter updates keep running
+  // untouched. applyCanvasRect reads the banner's LIVE rect (clamped at 0
+  // — see above), so the canvas top band, the right-docked log top and the
+  // panel placement re-center around it as it slides (tracked per frame,
+  // below). Crossing BACK to H >= 635 on a resize slides it in again;
+  // re-entering H < 635 re-arms, so the NEXT first interaction hides it
+  // again (one-shot per episode; the hide decision is pure height — panel
+  // open/closed is irrelevant). Only armed in the H < 635 state, so above
+  // the bound no listener ever touches the banner.
+  let bannerArmed = false;
+  // While the banner slides (~.3s CSS transition) its live rect — and thus
+  // the canvas top band, the right-docked log top and the panel top —
+  // changes PER FRAME, so applyCanvasRect is re-run every frame (like the
+  // drawer-slide band tracking) for the slide's duration: the empty space
+  // grows/shrinks together with the banner, and applyCanvasRect re-renders
+  // right after each resize, so the cube never flickers. The loop is
+  // TIME-bounded (not "until the rect stops moving"): the rect of a
+  // compositor-animated transform can lag the main thread (headless, slow
+  // composites) and read unchanged for a frame or two mid-slide, which
+  // would end tracking early; a transitionend settle pass re-measures the
+  // final rest rect (reduced motion has no slide — one immediate pass).
+  let bannerTrackRAF = 0;
+  function trackBannerSlide() {
+    const settle = () => {
+      bannerEl.removeEventListener('transitionend', settle);
+      applyCanvasRect();
+    };
+    bannerEl.addEventListener('transitionend', settle, { once: true });
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      settle(); // the snap is already committed
+      return;
+    }
+    cancelAnimationFrame(bannerTrackRAF);
+    const t0 = performance.now();
+    const step = () => {
+      applyCanvasRect();
+      if (performance.now() - t0 < 340) bannerTrackRAF = requestAnimationFrame(step);
+    };
+    bannerTrackRAF = requestAnimationFrame(step);
+  }
+  function hideBannerNow() {
+    bannerArmed = false;
+    document.removeEventListener('keydown', hideBannerNow, true);
+    document.removeEventListener('pointerdown', hideBannerNow, true);
+    bannerEl.classList.add('banner-hidden');
+    // reduced motion: the CSS media query sets transition:none, so this
+    // snaps instead of sliding (showing works the same way, no JS).
+    trackBannerSlide();
+  }
+  function manageBannerHide() {
+    // While the min-viewport guard is up the opaque #minvp-message covers the
+    // app, so an armed listener would sit BEHIND it: a stray key/click while
+    // the message is shown would hide the banner invisibly and consume the
+    // "first interaction". Disarm and bail; when the viewport grows back past
+    // the minimum the normal re-arm below proceeds (the message hides on the
+    // same resize, so the next real interaction hides the banner again).
+    if (minvpMsg.classList.contains('show')) {
+      if (bannerArmed) {
+        bannerArmed = false;
+        document.removeEventListener('keydown', hideBannerNow, true);
+        document.removeEventListener('pointerdown', hideBannerNow, true);
+      }
+      return;
+    }
+    const stageH = stage.getBoundingClientRect().height;
+    if (stageH < PANEL_FIT_MIN) {
+      if (!bannerArmed && !bannerEl.classList.contains('banner-hidden')) {
+        // Re-arming when re-entering: the banner is in view (shown by the
+        // previous grow-back), so the NEXT first interaction hides it.
+        bannerArmed = true;
+        document.addEventListener('keydown', hideBannerNow, true);
+        document.addEventListener('pointerdown', hideBannerNow, true);
+      }
+    } else if (bannerArmed || bannerEl.classList.contains('banner-hidden')) {
+      bannerArmed = false;
+      document.removeEventListener('keydown', hideBannerNow, true);
+      document.removeEventListener('pointerdown', hideBannerNow, true);
+      bannerEl.classList.remove('banner-hidden'); // slides back in (or snaps)
+      trackBannerSlide();
+    }
+  }
 
   // While the drawer slides (~0.3s CSS transition) the left band changes, so
   // the canvas is re-sized PER FRAME to keep the cube sliding with the panel
@@ -1708,6 +1862,11 @@
     // it depends on the stage's left edge. applyCanvasRect() inside re-sizes
     // the renderer + camera to the new empty rect.
     applyShift(false);
+    // Band re-evals on every resize (the 784/635 edges move with the height):
+    // the min-viewport guard toggles in BOTH directions (mode switch), and
+    // the banner auto-hide re-arms / slides back in across H = 635.
+    checkMinViewport();
+    manageBannerHide();
   });
 
   // Initial status + render.
@@ -1715,6 +1874,11 @@
   updateIdleStatus();
   updateStepButtons();
   initSolver();
+  // Boot-time band re-evals: show the min-viewport message if the window
+  // starts below the minimum, and arm the banner auto-hide if the stage
+  // starts below 635.
+  checkMinViewport();
+  manageBannerHide();
   requestAnimationFrame(animate);
 
   // Force one render pass on demand.
@@ -1827,7 +1991,9 @@
         right: sr.right - cr.right, bottom: sr.bottom - cr.bottom,
         w: cr.width, h: cr.height,
         bands: {
-          top: (bannerEl.getBoundingClientRect().bottom - sr.top) + CLEARANCE,
+          // Same clamp as applyCanvasRect: an offscreen (auto-hidden)
+          // banner reads a negative bottom -> top band = the 16px gap.
+          top: Math.max(0, bannerEl.getBoundingClientRect().bottom - sr.top) + CLEARANCE,
           left: Math.max(0, (edge - sr.left) + CLEARANCE),
           right: logRightDocked ? CLEARANCE + logCardEl.getBoundingClientRect().width : 0,
           bottom: logRightDocked ? 0 : reservedLogBand(),
@@ -1860,6 +2026,23 @@
   </script>
 
   </div><!-- /#stage -->
+
+  <!-- ======================= Minimum-viewport guard (outside the stage) =======================
+       Sibling of #stage: covers the whole screen (opaque, the body's own
+       slate-900) when the VIEWPORT is below the minimum in either dimension,
+       while #stage itself is hidden with `visibility: hidden` (see the CSS
+       comment — getBoundingClientRect keeps working, so the per-frame layout
+       code stays harmless and the app reappears instantly on grow-back).
+       Toggled bidirectionally at boot and on every resize (checkMinViewport
+       in the module script). -->
+  <!-- role="status" (implicit aria-live polite): a mid-session mode switch,
+       so screen readers announce it as the guard toggles in/out on resize. -->
+  <div id="minvp-message" role="status" class="fixed inset-0 z-40 bg-slate-900 flex flex-col items-center justify-center gap-2 text-center px-6 pointer-events-none">
+    <p class="m-0 text-slate-100 font-medium" style="font-size:17px">Screen is too small for this app</p>
+    <!-- Line 2 is overwritten at boot from the MIN_STAGE_W/H constants
+         (single source of truth — the placeholders get replaced there). -->
+    <p class="m-0 text-slate-400" style="font-size:13px">Minimum requirement: w=374px, h=374px</p>
+  </div>
 
   <!-- ======================= Dismiss the drag-to-orbit hint ======================= -->
   <!-- Fade out and remove the drag-to-orbit onboarding hint on the FIRST key press
