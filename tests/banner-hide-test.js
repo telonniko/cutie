@@ -1,10 +1,11 @@
 /**
- * tests/banner-hide-test.js — top-banner auto-hide below stage height 635:
+ * tests/banner-hide-test.js — top-banner auto-hide below stage height 636:
  *
- *   When the stage height H < 635 (the existing PANEL_FIT_MIN measured fit:
- *   52 + 16 + 551 + 16 — banner 52px + top/bottom clearances + the 551px
- *   open panel), the top banner AUTO-HIDES on the FIRST key press or pointer
- *   interaction — the same one-shot, document-level CAPTURE pattern as the
+ *   When the stage height H < 636 (the existing PANEL_FIT_MIN measured fit:
+ *   52 + 16 + 552 + 16 — banner 52px + top/bottom clearances + the 552px
+ *   open drawer unit, re-measured after the drawer split into the stacked
+ *   Face Turn + Control cards), the top banner AUTO-HIDES on the FIRST key
+ *   press or pointer interaction — the same one-shot, document-level CAPTURE pattern as the
  *   drag-hint dismiss (first event wins, propagation untouched, listeners
  *   removed after the hide).
  *
@@ -17,22 +18,26 @@
  *     in view  -> banner bottom ≈ 52 -> band / log top / panel top ≈ 68
  *     offscreen -> clamped 0        -> band / log top / panel top ≈ 16
  *
- *   Re-show: a resize crossing H >= 635 slides the banner back in (same
- *   transition); re-entering H < 635 re-arms, so the NEXT first interaction
+ *   Re-show: a resize crossing H >= 636 slides the banner back in (same
+ *   transition); re-entering H < 636 re-arms, so the NEXT first interaction
  *   hides it again (one-shot per episode; the hide decision is pure height).
- *   At H >= 635 the banner never auto-hides, whatever the interactions.
+ *   At H >= 636 the banner never auto-hides, whatever the interactions.
  *
  *   Viewports (stage = min(100vw,1366) x min(100dvh,1276), so below the
  *   caps the stage equals the viewport; 440 wide = right-docked band,
  *   drawer starts closed):
- *     - 440x600 (H < 635): boot visible -> keydown hides (offscreen, all
+ *     - 440x600 (H < 636): boot visible -> keydown hides (offscreen, all
  *       three tops ≈ 16) -> moves still count with the banner offscreen ->
  *       resize 600 -> 700 (banner back, tops ≈ 68) -> 700 -> 600 (next
  *       interaction, a pointerdown, hides it again)
- *     - 440x636 (H >= 635): interactions (keydown + pointerdown) leave the
+ *     - 440x635 (H < 636, one px below fit): the first interaction hides
+ *       the banner (exact-boundary pair with 636)
+ *     - 440x636 (H == PANEL_FIT_MIN, exactly at fit): interactions do NOT
+ *       hide the banner
+ *     - 440x637 (H >= 636): interactions (keydown + pointerdown) leave the
  *       banner in view
  *     - 300x300 -> 400x600: a keydown while the min-viewport guard is up
- *       (opaque message, H < 635) must NOT hide the banner behind it; after
+ *       (opaque message, H < 636) must NOT hide the banner behind it; after
  *       growing back the banner is still in view and the NEXT interaction
  *       hides it (disarm/re-arm around the guard)
  *
@@ -106,9 +111,9 @@ function measure(page) {
   const results = [];
   const check = (name, cond, info) => { results.push((cond ? 'PASS' : 'FAIL') + '  ' + name + '  ' + info); };
 
-  // --- 440x600 (H < 635): the banner is visible at boot, in view.
+  // --- 440x600 (H < 636): the banner is visible at boot, in view.
   let m = await measure(page);
-  const tag = '[440x600, H < 635] ';
+  const tag = '[440x600, H < 636] ';
   check(tag + 'banner visible at boot (top 0, right docked)',
     !m.bannerHidden && near(m.bannerTop, 0) && m.docked,
     `top=${m.bannerTop.toFixed(1)}px hidden=${m.bannerHidden} docked=${m.docked}`);
@@ -130,7 +135,7 @@ function measure(page) {
     `canvasTop=${m.canvasTop.toFixed(1)}px band=${m.canvasTopBand.toFixed(1)}px expected=16px`);
   check(tag + 'right-docked log top ≈ 16 (banner treated as gone)',
     near(m.logTop, 16), `logTop=${m.logTop.toFixed(1)}px expected=16px`);
-  check(tag + 'pinned panel top ≈ 16 (H < 635 pinning branch follows the live banner)',
+  check(tag + 'pinned panel top ≈ 16 (H < 636 pinning branch follows the live banner)',
     near(m.unitTop, 16), `unitTop=${m.unitTop.toFixed(1)}px expected=16px`);
 
   // --- The banner stays offscreen and the counter KEEPS UPDATING while it
@@ -146,7 +151,7 @@ function measure(page) {
     m.counter === '1' && m.bannerTop <= 0,
     `counter="${m.counter}" bannerTop=${m.bannerTop.toFixed(1)}px`);
 
-  // --- Resize 600 -> 700 (crosses H >= 635): the banner slides back in.
+  // --- Resize 600 -> 700 (crosses H >= 636): the banner slides back in.
   await page.setViewportSize({ width: 440, height: 700 });
   await page.waitForTimeout(SLIDE_MS);
   m = await measure(page);
@@ -156,16 +161,16 @@ function measure(page) {
   check(tag + 'layout back at banner + 16 (~68) at 700',
     near(m.canvasTop, m.bannerBottom + 16) && near(m.logTop, m.bannerBottom + 16),
     `canvasTop=${m.canvasTop.toFixed(1)}px logTop=${m.logTop.toFixed(1)}px bannerBottom=${m.bannerBottom.toFixed(1)}px`);
-  check(tag + 'panel centered again at 700 (H >= 635 branch, not pinned at 16)',
-    m.unitTop > 50 && near(m.unitTop, 52 + (700 - 52 - 551) / 2),
-    `unitTop=${m.unitTop.toFixed(1)}px expected≈${(52 + (700 - 52 - 551) / 2).toFixed(1)}px`);
+  check(tag + 'panel centered again at 700 (H >= 636 branch, not pinned at 16)',
+    m.unitTop > 50 && near(m.unitTop, 52 + (700 - 52 - 552) / 2),
+    `unitTop=${m.unitTop.toFixed(1)}px expected≈${(52 + (700 - 52 - 552) / 2).toFixed(1)}px`);
 
-  // --- Resize 700 -> 600 (re-enters H < 635): re-armed, so the NEXT first
+  // --- Resize 700 -> 600 (re-enters H < 636): re-armed, so the NEXT first
   //   interaction (here a pointerdown) hides it again (one-shot per episode).
   await page.setViewportSize({ width: 440, height: 600 });
   await page.waitForTimeout(SLIDE_MS);
   m = await measure(page);
-  check(tag + 'banner still in view after re-entering H < 635 (re-armed, not yet triggered)',
+  check(tag + 'banner still in view after re-entering H < 636 (re-armed, not yet triggered)',
     !m.bannerHidden && near(m.bannerTop, 0),
     `top=${m.bannerTop.toFixed(1)}px hidden=${m.bannerHidden}`);
   await page.mouse.click(300, 300); // pointerdown in the canvas area
@@ -176,14 +181,60 @@ function measure(page) {
     `top=${m.bannerTop.toFixed(1)}px canvasTop=${m.canvasTop.toFixed(1)}px unitTop=${m.unitTop.toFixed(1)}px`);
   await page.close();
 
-  // --- 440x636 (H >= 635): the banner NEVER auto-hides, whatever the
-  //   interactions (the listener is only armed in the H < 635 state).
+  // --- 440x635 (H = 635, one px BELOW the PANEL_FIT_MIN fit bound 636):
+  //   exact-boundary pair with the 636 scenario below — the FIRST interaction
+  //   MUST hide the banner (the hide is armed only while H < 636).
   {
-    const page2 = await browser.newPage({ viewport: { width: 440, height: 636 } });
+    const pageB = await browser.newPage({ viewport: { width: 440, height: 635 } });
+    await pageB.goto('file://' + path.join(ROOT, 'index.html'), { waitUntil: 'load' });
+    await pageB.waitForFunction(() => window.__RUBIKS__ && window.__RUBIKS__.ready === true, { timeout: 120000 });
+    await pageB.waitForTimeout(300);
+    const tagB = '[440x635, H < 636 (below fit)] ';
+
+    let mB = await measure(pageB);
+    check(tagB + 'banner visible at boot (in view, top ~ 0)',
+      !mB.bannerHidden && near(mB.bannerTop, 0),
+      `top=${mB.bannerTop.toFixed(1)}px hidden=${mB.bannerHidden}`);
+    await pageB.keyboard.press('x');
+    await pageB.waitForTimeout(SLIDE_MS);
+    mB = await measure(pageB);
+    check(tagB + 'first interaction HIDES the banner (635 is below fit)',
+      mB.bannerHidden && mB.bannerTop <= 0 && near(mB.canvasTop, 16),
+      `top=${mB.bannerTop.toFixed(1)}px hidden=${mB.bannerHidden} canvasTop=${mB.canvasTop.toFixed(1)}px`);
+    await pageB.close();
+  }
+
+  // --- 440x636 (H == PANEL_FIT_MIN 636, exactly AT the fit bound):
+  //   interactions do NOT hide the banner (the fit bound is inclusive on
+  //   the no-hide side; the listener is only armed for H < 636).
+  {
+    const pageC = await browser.newPage({ viewport: { width: 440, height: 636 } });
+    await pageC.goto('file://' + path.join(ROOT, 'index.html'), { waitUntil: 'load' });
+    await pageC.waitForFunction(() => window.__RUBIKS__ && window.__RUBIKS__.ready === true, { timeout: 120000 });
+    await pageC.waitForTimeout(300);
+    const tagC = '[440x636, H == 636 (at fit)] ';
+
+    await pageC.keyboard.press('x');
+    await pageC.mouse.click(300, 300);
+    await pageC.waitForTimeout(SLIDE_MS);
+    const mC = await measure(pageC);
+    check(tagC + 'banner stays in view after keydown + pointerdown (636 is at fit)',
+      !mC.bannerHidden && near(mC.bannerTop, 0) && near(mC.bannerBottom, 52),
+      `top=${mC.bannerTop.toFixed(1)}px bottom=${mC.bannerBottom.toFixed(1)}px hidden=${mC.bannerHidden}`);
+    check(tagC + 'canvas top band unaffected (banner + 16, ~68)',
+      near(mC.canvasTop, mC.bannerBottom + 16),
+      `canvasTop=${mC.canvasTop.toFixed(1)}px bannerBottom=${mC.bannerBottom.toFixed(1)}px`);
+    await pageC.close();
+  }
+
+  // --- 440x637 (H >= 636): the banner NEVER auto-hides, whatever the
+  //   interactions (the listener is only armed in the H < 636 state).
+  {
+    const page2 = await browser.newPage({ viewport: { width: 440, height: 637 } });
     await page2.goto('file://' + path.join(ROOT, 'index.html'), { waitUntil: 'load' });
     await page2.waitForFunction(() => window.__RUBIKS__ && window.__RUBIKS__.ready === true, { timeout: 120000 });
     await page2.waitForTimeout(300);
-    const tag2 = '[440x636, H >= 635] ';
+    const tag2 = '[440x637, H >= 636] ';
 
     await page2.keyboard.press('x');
     await page2.mouse.click(300, 300);
@@ -213,8 +264,8 @@ function measure(page) {
     const tag3 = '[300x300 guard, then 400x600 grow-back] ';
 
     let m3 = await measure(page3);
-    check(tag3 + 'guard up at 300x300 (message shown, H < 635 armed state)',
-      m3.minvpShown && m3.stageH < 635,
+    check(tag3 + 'guard up at 300x300 (message shown, H < 636 armed state)',
+      m3.minvpShown && m3.stageH < 636,
       `minvpShown=${m3.minvpShown} stageH=${m3.stageH.toFixed(1)}px`);
 
     // Stray key while the guard message is shown: 'x' is inert (no app
@@ -226,7 +277,7 @@ function measure(page) {
       m3.minvpShown && !m3.bannerHidden && near(m3.bannerTop, 0),
       `hidden=${m3.bannerHidden} top=${m3.bannerTop.toFixed(1)}px minvpShown=${m3.minvpShown}`);
 
-    // Grow back past the minimum (600 H is still < 635): the guard hides,
+    // Grow back past the minimum (600 H is still < 636): the guard hides,
     // the banner is still in view, and the auto-hide re-arms.
     await page3.setViewportSize({ width: 400, height: 600 });
     await page3.waitForTimeout(SLIDE_MS);

@@ -2,18 +2,18 @@
  * tests/panel-center-test.js — vertical placement of the control panel:
  *
  *   applyCanvasRect pins the drawer unit's wrapper top per stage height:
- *   stage height > 784 (bottom-docked Move Log)  ->  the unit is vertically
+ *   stage height > 785 (bottom-docked Move Log)  ->  the unit is vertically
  *                           CENTERED in the empty space between the top
  *                           banner's bottom edge and the Move Log wrapper's
  *                           top edge (equal gaps), clamped so it never
  *                           overlaps the banner;
- *   stage height 784 >= H >= 635 (right-docked
+ *   stage height 785 >= H >= 636 (right-docked
  *                           Move Log; the panel fits alongside it)  ->  the
  *                           unit is CENTERED between the banner bottom and
  *                           the STAGE bottom (the right-docked log no longer
  *                           spans the bottom edge, so the whole stage height
  *                           is available);
- *   stage height < 635 (right-docked Move Log; the panel does not fit)  ->
+ *   stage height < 636 (right-docked Move Log; the panel does not fit)  ->
  *                           TOP-PINNED at banner bottom + 16px (the canvas
  *                           top band's live value); it may overflow the
  *                           stage bottom and clip — by decision, no guard.
@@ -23,12 +23,12 @@
  *
  *   Viewports (stage height = min(100dvh, 1276px), so it equals the
  *   viewport height below the cap):
- *     - 1440x900  (stage 900 > 784)   -> bottom-dock centering branch
- *     - 440x784   (stage 784 <= 784)  -> right dock; panel centered between
+ *     - 1440x900  (stage 900 > 785)   -> bottom-dock centering branch
+ *     - 440x784   (stage 784 <= 785)  -> right dock; panel centered between
  *                                       banner bottom and stage bottom
- *     - 440x785   (stage 785 > 784)   -> bottom dock; panel centered between
+ *     - 440x786   (stage 786 > 785)   -> bottom dock; panel centered between
  *                                       banner bottom and log top (equal gaps)
- *     - 1440x1366 (stage capped at 1276 > 784) -> centering branch at the
+ *     - 1440x1366 (stage capped at 1276 > 785) -> centering branch at the
  *       height cap
  *   The 1440-wide scenarios start the drawer OPEN (stage width > 750); the
  *   440-wide scenarios start it closed (only the top placement is asserted,
@@ -55,13 +55,13 @@ const TOL = 2; // px tolerance for "equal gaps" / "banner + 16" assertions
 
 const scenarios = [
   { w: 1440, h: 900,  branch: 'center-log',   docked: false, wide: true,
-    desc: 'bottom-dock centering (stage 900 > 784)' },
+    desc: 'bottom-dock centering (stage 900 > 785)' },
   { w: 440,  h: 784,  branch: 'center-stage', docked: true,  wide: false,
-    desc: 'right dock: centered banner bottom <-> stage bottom (784 <= 784)' },
-  { w: 440,  h: 785,  branch: 'center-log',   docked: false, wide: false,
-    desc: 'bottom dock: centered banner bottom <-> log top (785 > 784)' },
+    desc: 'right dock: centered banner bottom <-> stage bottom (784 <= 785)' },
+  { w: 440,  h: 786,  branch: 'center-log',   docked: false, wide: false,
+    desc: 'bottom dock: centered banner bottom <-> log top (786 > 785)' },
   { w: 1440, h: 1366, branch: 'center-log',   docked: false, wide: true,
-    desc: 'bottom-dock centering at height cap (stage 1276 > 784)' },
+    desc: 'bottom-dock centering at height cap (stage 1276 > 785)' },
 ];
 
 // Stage-relative measurements, mirroring how applyCanvasRect computes them:

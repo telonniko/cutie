@@ -1,16 +1,21 @@
 /**
- * tests/drawers-test.js — width-threshold tests for the slide-out control
- * drawer (left edge):
+ * tests/drawers-test.js — width-threshold tests for the coupled slide-out
+ * drawers (left edge): TWO stacked cards (the Face Turn Drawer on top, the
+ * Control Drawer below) that slide as ONE unit via a single drawerOpen
+ * state (the TEMPORARY tie). Each card carries its own vertical tab
+ * (FACE (T)URN / (C)ONTROL); clicking EITHER tab toggles BOTH.
  *
  *   The rule is a viewport-width threshold on the #stage element's width
  *   (min(100vw, 1366px) — identical to the window width below the cap):
- *   - stage width <= 750: the drawer starts CLOSED and clicking Scramble or
- *     Solve slides it closed again (auto-hide) before the cube animation.
- *   - stage width >  750: the drawer starts OPEN and stays open when
+ *   - stage width <= 750: the drawers start CLOSED and clicking Scramble or
+ *     Solve slides them closed again (auto-hide) before the cube animation.
+ *   - stage width >  750: the drawers start OPEN and stay open when
  *     Scramble or Solve is clicked.
  *
- *   Each scenario asserts the startup state (width-rule dependent), opens the
- *   drawer if it started closed, clicks the action button, and reads the tab's
+ *   Each scenario asserts the startup state on BOTH tabs (width-rule
+ *   dependent), toggles the unit via the tabs (alternating which tab closes
+ *   and which opens, so each tab is exercised as a coupled close AND open
+ *   across scenarios), clicks the action button, and reads both tabs'
  *   aria-expanded to confirm whether it auto-closed:
  *
  *     - narrow stage   (<= 750) + Scramble -> start closed, auto-close
@@ -22,8 +27,8 @@
  *     - width cap      (viewport 1366 = stage width cap) + Scramble ->
  *       stage width is capped at 1366 (> 750), so start open, stay open
  *
- *   The bottom Move Log panel is always visible — it has no drawer state and is
- *   not part of these tests.
+ *   The bottom Move Log panel is always visible — it has no drawer state and
+ *   is not part of these tests.
  *
  * Needs: Node, Playwright + Chromium.  Run: `node tests/drawers-test.js`
  */
@@ -57,9 +62,11 @@ const scenarios = [
   { w: 1366, h: 900,  btn: '#btn-scramble', label: 'Scramble', expectClose: false, desc: 'width cap (stage 1366)' },
 ];
 
-// The single slide-out drawer: the left-edge control drawer.
+// The two stacked drawer cards, coupled into ONE unit (TEMPORARY tie): both
+// tabs report the same open/closed state and each toggles the whole unit.
 const DRAWERS = [
-  { tab: 'control-drawer-tab', panel: 'control-drawer', name: 'control' },
+  { tab: 'face-drawer-tab', card: 'face-drawer-card', name: 'face' },
+  { tab: 'control-drawer-tab', card: 'control-drawer-card', name: 'control' },
 ];
 
 (async () => {
@@ -75,7 +82,8 @@ const DRAWERS = [
   const check = (name, cond, info) => { results.push((cond ? 'PASS' : 'FAIL') + '  ' + name + '  ' + info); };
   const tag = s => `[${s.desc} viewport ${s.w}x${s.h}] `;
 
-  for (const s of scenarios) {
+  for (let idx = 0; idx < scenarios.length; idx++) {
+    const s = scenarios[idx];
     const page = await browser.newPage({ viewport: { width: s.w, height: s.h } });
     await page.goto('file://' + path.join(ROOT, 'index.html'), { waitUntil: 'load' });
     await page.waitForFunction(() => window.__RUBIKS__ && window.__RUBIKS__.ready === true, { timeout: 120000 });
@@ -84,29 +92,57 @@ const DRAWERS = [
     // A drawer's open/closed state, read from its tab's aria-expanded attribute.
     const openOf = (tab) => page.evaluate(
       (t) => document.getElementById(t).getAttribute('aria-expanded'), tab);
+    const bothOpen = () => page.evaluate(() =>
+      ['face-drawer-tab', 'control-drawer-tab'].map(
+        t => document.getElementById(t).getAttribute('aria-expanded')));
 
-    // 1) The drawer starts in the width-rule state: closed when the stage is
-    //    <= 750 px wide, open when it is > 750 px wide.
+    // 1) Both tabs report the width-rule startup state: closed when the
+    //    stage is <= 750 px wide, open when it is > 750 px wide.
     //    expectClose tracks that (narrow->closed, wide->open), so it doubles
     //    as the expected startup state.
     const startState = s.expectClose ? 'false' : 'true';
     for (const d of DRAWERS) {
-      check(tag(s) + s.label + ` ${d.name} starts ${s.expectClose ? 'closed' : 'open'}`,
-        (await openOf(d.tab)) === startState, await openOf(d.tab));
+      check(tag(s) + s.label + ` ${d.name} drawer starts ${s.expectClose ? 'closed' : 'open'}`,
+        (await openOf(d.tab)) === startState, `aria-expanded=${await openOf(d.tab)}`);
     }
 
-    // 2) Ensure the drawer is OPEN before the action. On a wide viewport it
-    //    already is, so the tap is skipped (idempotent); on a narrow one it
-    //    slides out. If the toggle is broken the rest is moot.
-    for (const d of DRAWERS) {
-      if ((await openOf(d.tab)) !== 'true') {
-        await page.click('#' + d.tab);
-        await page.waitForTimeout(400); // let the .3s slide settle
-      }
+    // 1b) Tab labels + aria-controls (once, on the first scenario).
+    if (idx === 0) {
+      const tabsInfo = await page.evaluate(() => ({
+        faceText: document.getElementById('face-drawer-tab').textContent,
+        faceCtrl: document.getElementById('face-drawer-tab').getAttribute('aria-controls'),
+        controlText: document.getElementById('control-drawer-tab').textContent,
+        controlCtrl: document.getElementById('control-drawer-tab').getAttribute('aria-controls'),
+      }));
+      check(tag(s) + s.label + ' tab labels FACE (T)URN / (C)ONTROL',
+        tabsInfo.faceText === 'Face (T)urn' && tabsInfo.controlText === '(C)ontrol',
+        `face="${tabsInfo.faceText}" control="${tabsInfo.controlText}"`);
+      check(tag(s) + s.label + ' each tab aria-controls its own card',
+        tabsInfo.faceCtrl === 'face-drawer-card' && tabsInfo.controlCtrl === 'control-drawer-card',
+        `face->${tabsInfo.faceCtrl} control->${tabsInfo.controlCtrl}`);
     }
-    const openNow = await Promise.all(DRAWERS.map(d => openOf(d.tab)));
-    check(tag(s) + s.label + ' control drawer open before action', openNow.every(o => o === 'true'),
-      JSON.stringify(openNow));
+
+    // 2) Coupled toggling via the tabs: whichever tab acts, BOTH drawers
+    //    move together (the TEMPORARY tie). The acting tabs alternate by
+    //    scenario parity, so across the suite each tab is exercised both as
+    //    the closer (wide scenarios) and the opener (narrow scenarios).
+    const closeTab = idx % 2 === 0 ? DRAWERS[0].tab : DRAWERS[1].tab;
+    const openTab = closeTab === DRAWERS[0].tab ? DRAWERS[1].tab : DRAWERS[0].tab;
+    if ((await openOf(DRAWERS[0].tab)) === 'true') {
+      await page.click('#' + closeTab);
+      await page.waitForTimeout(400); // let the .3s slide settle
+      const after = await bothOpen();
+      check(tag(s) + s.label + ` close via ${closeTab} closes BOTH drawers (tied)`,
+        after.every(o => o === 'false'), JSON.stringify(after));
+    }
+    if ((await openOf(DRAWERS[0].tab)) !== 'true') {
+      await page.click('#' + openTab);
+      await page.waitForTimeout(400); // let the .3s slide settle
+      const after = await bothOpen();
+      check(tag(s) + s.label + ` open via ${openTab} opens BOTH drawers (tied)`,
+        after.every(o => o === 'true'), JSON.stringify(after));
+    }
+    const openNow = await bothOpen();
     if (!openNow.every(o => o === 'true')) { await page.close(); continue; }
 
     // 3) Click the action button. The auto-close helper is synchronous, so
@@ -115,7 +151,7 @@ const DRAWERS = [
     await page.click(s.btn);
     await page.waitForTimeout(500);
 
-    // 4) Assert the drawer's final state: auto-close on a narrow stage
+    // 4) Assert both drawers' final state: auto-close on a narrow stage
     //    (<= 750 px), stay open on a wide one (> 750 px).
     for (const d of DRAWERS) {
       const after = await openOf(d.tab);

@@ -5,8 +5,8 @@
  *   truth, no duplicate element: counter, empty hint and auto-scroll all
  *   keep working) from the stage's bottom edge to its RIGHT edge, in a
  *   height-only, width-independent band  stage height <= NARROW_LOG_FIT_MAX
- *   (H <= 784, inclusive — above 784 the bottom dock stands; there is NO
- *   lower bound, so below the old 635 minimum the log is right-docked too,
+ *   (H <= 785, inclusive — above 785 the bottom dock stands; there is NO
+ *   lower bound, so below the old 636 minimum the log is right-docked too,
  *   resolving the old degenerate case):
  *     in-band   -> card top = banner bottom + 16 (live), card bottom =
  *                  stage bottom - 16, 16px from the right edge; card width
@@ -37,8 +37,8 @@
  *   inside the client area, the 1px ring is a layout-neutral box-shadow):
  *     440x700 → clientH 616 → 19   440x636 → 552 → 17
  *     440x450 → clientH 366 → 11   440x400 → 316 → 10
- *   (with the banner in view; below stage height 635 the banner AUTO-HIDES
- *   on the first move press — tests/banner-hide-test.js — so the sub-635
+ *   (with the banner in view; below stage height 636 the banner AUTO-HIDES
+ *   on the first move press — tests/banner-hide-test.js — so the sub-636
  *   move scenarios measure perCol with the banner gone: clientH = stageH − 40
  *   (top 16 + bottom 16 + the log's 8px vertical padding): 440x450 → 410 →
  *   13, 440x400 → 360 → 11)
@@ -50,9 +50,12 @@
  *
  *   Viewports (stage = min(100vw,1366) x min(100dvh,1276), so below the
  *   caps the stage equals the viewport):
- *     - 440x784  (784 <= 784)  -> right dock (band boundary, IN)
- *     - 440x785  (785 > 784)   -> bottom dock (just out)
- *     - 440x635  (635)         -> right dock (at the panel fit bound)
+ *     - 440x784  (784 <= 785)  -> right dock (just inside the band)
+ *     - 440x785  (785 <= 785)  -> right dock (at the band boundary,
+ *                                        inclusive — pinned ±0.5 on the
+ *                                        centered unit top)
+ *     - 440x786  (786 > 785)   -> bottom dock (just out)
+ *     - 440x636  (636)         -> right dock (at the panel fit bound)
  *     - 440x400  (400)         -> right dock (low height; no lower bound)
  *     - 1440x700 (700)         -> right dock (height-only rule, wide stage)
  *     - 440x700  + 22 moves (KeyU at 3x)   -> 2 cols (19+3), width 92
@@ -61,11 +64,11 @@
  *                                         (banner auto-hidden -> perCol 13)
  *     - 440x400  + 36 moves               -> 4 cols (11x3+3), width 160, no
  *                                         scroll (banner auto-hidden -> perCol 11)
- *     - panel: 440x700 (0 moves) -> top ≈ 100.5 (centered banner↔stage)
- *                440x784         -> top ≈ 142.5; 440x600 -> pinned ≈ 68
+ *     - panel: 440x700 (0 moves) -> top ≈ 150 (centered banner↔stage)
+ *                440x784         -> top ≈ 142; 440x600 -> pinned ≈ 68
  *     - width transition: 440x700 + 36 moves (2 cols, 92) -> resize to
  *       440x640 (17/col -> 3 cols, 126) -> canvas right re-measured
- *     - resize crossing 700 -> 800 -> 700 re-dock/undock (threshold 784)
+ *     - resize crossing 700 -> 800 -> 700 re-dock/undock (threshold 785)
   *     - undock WITH moves: 440x700 + 36 moves (2 .log-col cols) -> 800
   *       (flat .move-btn bottom-dock row) -> 700 (column split returns)
  *
@@ -93,9 +96,16 @@ const near = (a, b, tol = TOL) => Math.abs(a - b) <= tol;
 const widthForCols = c => 34 * c + 24;
 
 const scenarios = [
-  { w: 440,  h: 784, band: 'in',  desc: 'at band boundary (784 <= 784) -> right dock' },
-  { w: 440,  h: 785, band: 'out', desc: 'just above band (785 > 784) -> bottom dock' },
-  { w: 440,  h: 635, band: 'in',  desc: 'at panel fit bound (635) -> right dock (no lower bound)' },
+  { w: 440,  h: 784, band: 'in',  desc: 'just inside the band (784 <= 785) -> right dock' },
+  // Exact band boundary (NARROW_LOG_FIT_MAX = 785, inclusive): pins the
+  // boundary so a regression of the constant to 784 is caught (785 would
+  // then bottom-dock, failing every check below). unitTop is the centered
+  // banner-bottom <-> stage-bottom value, asserted TIGHT (±0.5, not the
+  // 2px TOL) because the formula is exact.
+  { w: 440,  h: 785, band: 'in',  unitTop: 52 + (785 - 52 - 552) / 2,
+    desc: 'at the 785 boundary (785 <= 785, inclusive) -> right dock' },
+  { w: 440,  h: 786, band: 'out', desc: 'just above band (786 > 785) -> bottom dock' },
+  { w: 440,  h: 636, band: 'in',  desc: 'at panel fit bound (636) -> right dock (no lower bound)' },
   { w: 440,  h: 400, band: 'in',  desc: 'low height (400) -> right dock (old degenerate case)' },
   { w: 1440, h: 700, band: 'in',  desc: 'wide stage (height-only rule) -> right dock' },
 ];
@@ -223,6 +233,11 @@ async function pressMoves(page, count) {
       check(tag + 'header hidden in-band (headerless card)', m.headerHidden, `headerHidden=${m.headerHidden}`);
       check(tag + 'empty hint hidden in-band', m.emptyHidden, `hidden=${m.emptyHidden}`);
       check(tag + 'counter still tracks "0 moves" (hidden, single source)', m.logCount === '0 moves', `logCount="${m.logCount}"`);
+      if (s.unitTop !== undefined) {
+        check(tag + `unit top ~= ${s.unitTop.toFixed(1)} (centered; tight ±0.5)`,
+          Math.abs(m.unitTop - s.unitTop) <= 0.5,
+          `unitTop=${m.unitTop.toFixed(1)}px expected=${s.unitTop.toFixed(1)}px gapAbove=${(m.unitTop - m.bannerBottom).toFixed(1)}px gapBelow=${(m.stageH - m.unitTop - m.unitH).toFixed(1)}px`);
+      }
     } else {
       check(tag + 'bottom dock stands (no .log-right)', !m.docked, `docked=${m.docked}`);
       check(tag + 'header visible in the bottom dock', !m.headerHidden, `headerHidden=${m.headerHidden}`);
@@ -238,12 +253,12 @@ async function pressMoves(page, count) {
   }
 
   // --- Panel placement in the right-docked band (0 moves).
-  //   H >= 635: equidistant between banner bottom and stage bottom;
-  //   H < 635:  pinned at banner bottom + 16 (may clip; assert top only).
+  //   H >= 636: equidistant between banner bottom and stage bottom;
+  //   H < 636:  pinned at banner bottom + 16 (may clip; assert top only).
   for (const [h, expectedTop, desc] of [
-    [700, 52 + (700 - 52 - 551) / 2, 'centered banner-bottom <-> stage-bottom (H 700 >= 635)'],
-    [784, 52 + (784 - 52 - 551) / 2, 'centered banner-bottom <-> stage-bottom (H 784)'],
-    [600, null,                       'pinned at banner + 16 (H 600 < 635; clips, top only)'],
+    [700, 52 + (700 - 52 - 552) / 2, 'centered banner-bottom <-> stage-bottom (H 700 >= 636)'],
+    [784, 52 + (784 - 52 - 552) / 2, 'centered banner-bottom <-> stage-bottom (H 784)'],
+    [600, null,                       'pinned at banner + 16 (H 600 < 636; clips, top only)'],
   ]) {
     const page = await browser.newPage({ viewport: { width: 440, height: h } });
     await page.goto('file://' + path.join(ROOT, 'index.html'), { waitUntil: 'load' });
@@ -271,7 +286,7 @@ async function pressMoves(page, count) {
       desc: '22 moves, perCol 19 -> 2 cols (19+3)' },
     { h: 636, moves: 36, cols: 3, col1: 17, expectScroll: false,
       desc: '36 moves, perCol 17 -> 3 cols (17+17+2)' },
-    // H < 635: the first move press also AUTO-HIDES the banner (one-shot,
+    // H < 636: the first move press also AUTO-HIDES the banner (one-shot,
     // see tests/banner-hide-test.js), so by the final measurement the card
     // is anchored at the 16px gap and perCol is the banner-gone value
     // (450: 13, 400: 11) — the column counts below reflect that.
@@ -399,14 +414,14 @@ async function pressMoves(page, count) {
   }
 
   // --- Resize crossing: 440x700 (in-band) -> 440x800 (out-of-band) -> back.
-  // A resize crossing the 784 band edge must re-dock/undock with the existing
+  // A resize crossing the 785 band edge must re-dock/undock with the existing
   // snap (no animation for the log dock).
   {
     const page = await browser.newPage({ viewport: { width: 440, height: 700 } });
     await page.goto('file://' + path.join(ROOT, 'index.html'), { waitUntil: 'load' });
     await page.waitForFunction(() => window.__RUBIKS__ && window.__RUBIKS__.ready === true, { timeout: 120000 });
     await page.waitForTimeout(300);
-    const tag = '[resize crossing 784] ';
+    const tag = '[resize crossing 785] ';
 
     let m = await measure(page);
     check(tag + 'starts right-docked at 700 (in-band)',

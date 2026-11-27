@@ -76,11 +76,12 @@
     box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.6), 0 1px 1px rgba(255, 255, 255, 0.03);
     transform: translateY(2px) scale(0.94);
   }
-  /* Control panel drawer: the panel slides in/out horizontally. The outer
-     element's top is set in applyCanvasRect: stage height > 784 (bottom-
+  /* Control panel drawer: the coupled drawer unit (two stacked cards) slides
+     in/out horizontally as one. The outer
+     element's top is set in applyCanvasRect: stage height > 785 (bottom-
      docked log) → vertically centered between the banner bottom and the
-     Move Log top (clamped not to overlap the banner); stage height <= 784
-     (right-docked log) → at 635 or above the panel fits, so it is centered
+     Move Log top (clamped not to overlap the banner); stage height <= 785
+     (right-docked log) → at 636 or above the panel fits, so it is centered
      between the banner bottom and the STAGE bottom, below that it is
      top-pinned at the live banner height + 16 (may clip at the stage
      bottom — by decision, no guard; top-[68px] is the pre-JS fallback).
@@ -91,6 +92,16 @@
      than flashing at the edge. */
   .drawer-unit { transition: transform .3s ease; --drawer-shift: -32rem; }
   .drawer-closed { transform: translateX(var(--drawer-shift)); }
+  /* The coupled drawer unit (two stacked cards, left edge): a 2-column ×
+     2-row grid. Column 1 holds BOTH cards — they share the column's width,
+     driven by the face-button columns, exactly as the old single card was
+     width-driven — so both cards' right edges coincide. Column 2 holds the
+     per-card vertical tabs, one per row, aligned with its own card. Row gap
+     2px = the gap between the stacked cards; column gap 6px = the old
+     card↔tab gap-1.5. The .drawer-unit transform/transition above slides
+     BOTH rows as one unit (the shift is measured against the cards' shared
+     right edge — see applyShift in the module below). */
+  #control-drawer { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; }
   /* The tab reads vertically, like a binder tab on the panel's right edge. */
   .writing-vertical { writing-mode: vertical-rl; text-orientation: mixed; }
   /* Move-log buttons: fixed 32px-wide tokens that auto-wrap at the panel's
@@ -171,7 +182,7 @@
      padding sits INSIDE the client area, and the 1px ring is a
      layout-neutral box-shadow, so neither subtracts: 5 × floor((332 − 84)/31)
      = 5 × 8 = 40 ≥ 36, and 331 drops to 5 × 7 = 35 < 36) or ≈ 288px with the
-     banner gone (sub-635 auto-hide: clientH = stageH − 40, 5 × floor((288 −
+     banner gone (sub-636 auto-hide: clientH = stageH − 40, 5 × floor((288 −
      40)/31) = 5 × 8 = 40 ≥ 36, and 287 drops to 5 × 7 = 35). Both thresholds
      sit below the current 374px minimum-viewport guard — verified at 374:
      5 × perCol = 45 (banner in view) / 50 (banner hidden), both ≥ 36 — so the
@@ -205,7 +216,7 @@
      to say "0 moves"). !important beats the inline display renderMoves()
      sets for the bottom dock. */
   #stage .log-right #log-empty { display: none !important; }
-  /* Top banner: the auto-hide slide (below stage height 635 — the first
+  /* Top banner: the auto-hide slide (below stage height 636 — the first
      interaction slides it OUT OF VIEW, not out of the DOM: transform only,
      the status/move-counter updates keep running untouched, and
      applyCanvasRect reads the banner's LIVE rect, so the canvas top band,
@@ -300,36 +311,40 @@
     </section>
   </div>
 
-  <!-- ======================= Control Panel (left edge) — slide-out drawer ======================= -->
-  <!-- Width-dependent at start: on a wide screen the panel opens straight away
-       (the control drawer + the cube all fit); on a narrow
-       screen it stays closed and only a vertical "Control Panel" tab peeks out
-       on the panel's right edge. Click/tap the tab to slide the panel out; click
-       it again (or press 'c') to slide it back.  One tall bordered panel stacks,
-       top to bottom: three face-button columns (clockwise quarter-turns U…B,
-       counter-clockwise quarter-turns U'…B', and 180° half-turns U2…B2), the
-       Animation-speed slider, and the five primary-action buttons (Scramble,
-       Solve, ← Step, Step →, Reset) in an inner bordered sub-panel.  Each face
-       button is one fixed move, so a tap always does exactly one thing with no
-       modifier — important on touch devices (e.g. iPad) that have no Shift key. -->
+  <!-- ======================= Control Panel (left edge) — two stacked drawers, ONE slide ======================= -->
+  <!-- TWO stacked drawer cards on the left edge (2px row gap between them):
+       the TOP card is the Face Turn Drawer (the three face-button columns
+       with their CW/CCW/Half labels) and the BOTTOM card is the Control
+       Drawer (the Animation-speed slider + the five primary-action buttons
+       Scramble, Solve, ← Step, Step →, Reset). Each card carries its own
+       vertical tab (FACE (T)URN / (C)ONTROL) on its right edge; clicking
+       EITHER tab toggles BOTH drawers. TEMPORARY tie: one drawerOpen state
+       drives the pair, so they always open and close together as a single
+       .drawer-unit (same x-shift, same .3s ease slide, same reduced-motion
+       snap). 't' toggles the face drawer and 'c' toggles the control
+       drawer — with the tie, each toggles both. Width-dependent at start:
+       on a wide screen (> 750px stage) both open straight away; on a narrow
+       screen both stay closed and only the two tabs peek out. Each face
+       button is one fixed move, so a tap always does exactly one thing with
+       no modifier — important on touch devices (e.g. iPad) that have no
+       Shift key. -->
   <!-- Panel vertical placement: applyCanvasRect sets the wrapper's top on
-       startup / every resize / every band re-measure. Stage taller than 784px
+       startup / every resize / every band re-measure. Stage taller than 785px
        (bottom-docked log) → the unit is vertically centered between the
        banner bottom and the Move Log top, clamped so it never overlaps the
-       banner. At 784 or below (right-docked log) → at 635 or above the unit
+       banner. At 785 or below (right-docked log) → at 636 or above the unit
        is centered between the banner bottom and the stage bottom; below
-       635 it is top-pinned at the banner height + 16px (the same live value
+       636 it is top-pinned at the banner height + 16px (the same live value
        the canvas's top band uses; may clip at the stage bottom). top-[68px]
        is the pre-JS fallback (banner 52px + 16) so first paint is already
-       sane. The card and the binder tab share this one flex row, so they
-       move as a unit. -->
+       sane. Both cards and their tabs live in the #control-drawer grid, so
+       they move as one unit. -->
   <div class="absolute left-2 top-[68px] z-20 pointer-events-none">
-    <div id="control-drawer" class="drawer-unit drawer-closed flex items-stretch gap-1.5">
-      <!-- The button panel: slides left to hide; the tab sits to its right. One
-           bordered card stacks the face columns, the speed slider, and the
-           action-button sub-panel; the card's width stays driven by the face
-           columns (the lower sections stretch to fill the inner width). -->
-      <div class="pointer-events-auto rounded-l-2xl bg-slate-900/70 backdrop-blur-md ring-1 ring-white/10 shadow-xl p-3 panel-cap overflow-y-auto scroll-thin">
+    <div id="control-drawer" class="drawer-unit drawer-closed">
+      <!-- Top card: the Face Turn Drawer. The tab sits to its right (grid
+           row 1). The card's width stays driven by the face columns; the
+           grid's shared column 1 keeps it equal to the Control card below. -->
+      <div id="face-drawer-card" class="pointer-events-auto rounded-l-2xl bg-slate-900/70 backdrop-blur-md ring-1 ring-white/10 shadow-xl p-3 panel-cap overflow-y-auto scroll-thin">
         <div class="flex items-start gap-1.5">
           <div class="flex flex-col items-center gap-1.5">
             <span class="text-[10px] uppercase tracking-wider text-slate-400 leading-none">CW</span>
@@ -344,7 +359,23 @@
             <div id="half-buttons" class="flex flex-col gap-1.5"></div>
           </div>
         </div>
-        <div class="mt-3 pt-3 border-t border-white/10">
+      </div>
+      <!-- The Face Turn tab: always visible, toggles the (tied) drawers on
+           click/tap. A real <button>, so a tap in Safari fires a click
+           (works with no keyboard). -->
+      <button id="face-drawer-tab"
+        class="pointer-events-auto writing-vertical flex items-center justify-center
+               text-[10px] uppercase tracking-wider font-semibold text-slate-300
+               bg-slate-800 hover:bg-slate-700 ring-1 ring-white/10 rounded-r-xl
+               px-2 py-3 cursor-pointer select-none touch-manipulation"
+        aria-controls="face-drawer-card" aria-expanded="false"
+        aria-label="Show or hide the face turn panel">Face (T)urn</button>
+      <!-- Bottom card: the Control Drawer (speed slider + action buttons).
+           The speed section is this card's first section, so it carries no
+           leading divider — the card edge is the visual break from the face
+           card above. -->
+      <div id="control-drawer-card" class="pointer-events-auto rounded-l-2xl bg-slate-900/70 backdrop-blur-md ring-1 ring-white/10 shadow-xl p-3 panel-cap overflow-y-auto scroll-thin">
+        <div>
           <div class="flex items-center justify-between mb-2">
             <label for="speed" class="text-xs font-semibold uppercase tracking-wider text-slate-300">Animation speed</label>
             <span id="speed-val" class="text-xs text-slate-400 tabular-nums">1.0×</span>
@@ -363,15 +394,16 @@
           </div>
         </div>
       </div>
-      <!-- The binder tab: always visible, toggles the drawer on click/tap. A real
-           <button>, so a tap in Safari fires a click (works with no keyboard). -->
+      <!-- The Control tab: always visible, toggles the (tied) drawers on
+           click/tap. A real <button>, so a tap in Safari fires a click
+           (works with no keyboard). -->
       <button id="control-drawer-tab"
         class="pointer-events-auto writing-vertical flex items-center justify-center
                text-[10px] uppercase tracking-wider font-semibold text-slate-300
                bg-slate-800 hover:bg-slate-700 ring-1 ring-white/10 rounded-r-xl
                px-2 py-3 cursor-pointer select-none touch-manipulation"
-        aria-controls="control-drawer" aria-expanded="false"
-        aria-label="Show or hide the control panel">Control Panel</button>
+        aria-controls="control-drawer-card" aria-expanded="false"
+        aria-label="Show or hide the control panel">(C)ontrol</button>
     </div>
   </div>
 
@@ -1209,16 +1241,25 @@
     f => f + ' layer — 180°',
     'bg-sky-800/70 hover:bg-sky-700 ring-1 ring-sky-400/20 font-mono');
 
-  // --- Control panel drawer ---
-  // The panel hides off the left edge behind a vertical tab that is its rightmost
-  // child.  Clicking/tapping the tab slides the panel out; clicking it again
-  // (or pressing 'c') slides it back.  The horizontal slide lives on the inner
-  // .drawer-unit; the outer element's top is placed by applyCanvasRect (see the
-  // panel-top math there: centered on tall stages, centered/stage-top-pinned
-  // on the right-docked band), so
-  // the top placement never fights the slide, and the card + tab move as one
-  // unit.
+  // --- Control panel drawer (two stacked cards, ONE coupled slide) ---
+  // The drawer unit hides off the left edge behind its two vertical tabs
+  // (one per card, rightmost column). Clicking/tapping EITHER tab slides the
+  // unit out; clicking again (or pressing 'c' or 't') slides it back.
+  // The horizontal slide lives on the #control-drawer .drawer-unit; the
+  // outer element's top is placed by applyCanvasRect (see the panel-top math
+  // there: centered on tall stages, centered/stage-top-pinned on the
+  // right-docked band), so the top placement never fights the slide, and
+  // both cards + both tabs move as one unit.
+  //
+  // TEMPORARY TIE: the two cards share ONE drawerOpen state and ONE shift —
+  // every open path (either tab, 't', 'c', the wide startup rule) and every
+  // close path (either tab, 't', 'c', the narrow startup rule, close-on-
+  // narrow) flips the single state, so both cards always open and close
+  // together. To decouple later, split drawerOpen into per-card states and
+  // move the shift to per-card (the measurement/aria code below is already
+  // per-unit, so each decoupled card would keep its own). 
   const controlDrawer = document.getElementById('control-drawer');
+  const faceTab = document.getElementById('face-drawer-tab');
   const controlTab = document.getElementById('control-drawer-tab');
   let drawerOpen = false;
   // Measure and snap the drawer to the freshly computed shift.  When animate is
@@ -1250,6 +1291,11 @@
     // position instead of a stale mid-transition rect.
     const csTransform = getComputedStyle(controlDrawer).transform;
     const tx = csTransform === 'none' ? 0 : parseFloat(csTransform.split(',')[4]);
+    // The coupled unit's left band = the two cards' shared right edge: the
+    // face card (children[0]) is the grid's column-1 reference — the control
+    // card sits in the SAME grid column, so its right edge is identical —
+    // and anchoring that edge to the stage's left edge clears BOTH cards in
+    // one shift (the tabs peek in from that edge, as before).
     const restRight = controlDrawer.children[0].getBoundingClientRect().right - tx;
     const shift = -(restRight - stage.getBoundingClientRect().left);
     if (animate) {
@@ -1270,6 +1316,9 @@
       void controlDrawer.offsetWidth;
       controlDrawer.style.transition = '';
     }
+    // Both tabs report the same (tied) open/closed state, each for its own
+    // card (aria-controls).
+    faceTab.setAttribute('aria-expanded', String(drawerOpen));
     controlTab.setAttribute('aria-expanded', String(drawerOpen));
     // The left band (and therefore the canvas rect) depends on the drawer's
     // position: track it per frame while the slide animates, or re-measure
@@ -1304,28 +1353,32 @@
   const MIN_STAGE_W = 374;
   const MIN_STAGE_H = 374;
   // Right-docked Move Log band (height-only, width-independent): stage
-  // height <= NARROW_LOG_FIT_MAX (784, inclusive). Above 784 the bottom dock
-  // has room for the panel + a 3-row log, so it stands; at 784 and below the
+  // height <= NARROW_LOG_FIT_MAX (785, inclusive). Above 785 the bottom dock
+  // has room for the panel + a 3-row log, so it stands; at 785 and below the
   // log re-docks to the right edge. There is NO lower bound: below the old
-  // NARROW_LOG_FIT_MIN (635) the log is right-docked too — the old
+  // NARROW_LOG_FIT_MIN (636) the log is right-docked too — the old
   // degenerate "bottom-docked but the pinned panel doesn't fit" case is
   // resolved (the panel pins at banner + 16 and may clip at the stage
-  // bottom, by explicit decision). 784 rounds the live-measured bottom-dock
-  // fit minimum 783.5 up to the whole px and makes the fit point 784 itself
-  // right-dock: 783.5 = 52 + 16 + 551 + 16 + 144.5 + 4 (banner 52px, clear-
-  // ances, the 551px open Control Panel, 144.5px 3-row Move Log card, and
-  // the wrapper's 4px bottom gap; 32x29 buttons, 2px gap, 31px row pitch).
+  // bottom, by explicit decision). 785 rounds the live-measured bottom-dock
+  // fit minimum 784.5 up to the whole px and makes the fit point 785 itself
+  // right-dock: 784.5 = 52 + 16 + 552 + 16 + 144.5 + 4 (banner 52px, clear-
+  // ances, the 552px open Control-Panel unit — face card + 2px gap +
+  // control card, measured live — 144.5px 3-row Move Log card, and the
+  // wrapper's 4px bottom gap; 32x29 buttons, 2px gap, 31px row pitch).
   // ~1-2px of platform metric drift (fonts/DPR) shifts the true fit point by
   // the same amount; the worst case just above the boundary is the 16px
-  // clearance eroded by ~1-2px — an actual overlap would require H < 767.5,
+  // clearance eroded by ~1-2px — an actual overlap would require H < 768.5,
   // which is in-band, so the constant is safe without slack.
-  const NARROW_LOG_FIT_MAX = 784;
+  const NARROW_LOG_FIT_MAX = 785;
   // Control-Panel fit bound for the right-docked band (its placement only):
-  // 52 + 16 + 551 + 16 — banner 52px + the top/bottom clearances + the 551px
-  // open panel; the smallest stage the centered panel still fits. At 635
-  // centering and pinning agree (panelTop = 52 + (635 - 52 - 551)/2 = 68),
-  // so the branch switch is continuous.
-  const PANEL_FIT_MIN = 635;
+  // 52 + 16 + 552 + 16 — banner 52px + the top/bottom clearances + the 552px
+  // open drawer unit (face card + 2px gap + control card, re-measured after
+  // the drawer split — the old single 551px card gained one extra card
+  // padding pair + the 2px row gap minus the dropped face↔speed divider);
+  // the smallest stage the centered unit still fits. At 636 centering and
+  // pinning agree (panelTop = 52 + (636 - 52 - 552)/2 = 68), so the branch
+  // switch is continuous.
+  const PANEL_FIT_MIN = 636;
   // Signature of the current .log-col split (perCol × move count). When a
   // vertical resize changes perCol, the split goes stale — applyCanvasRect
   // re-runs renderMoves to re-split (see the docked branch below).
@@ -1341,10 +1394,11 @@
   // The docked card is headerless (see the .log-right CSS), so clientH =
   // stageH − 84 with the banner in view (banner 52 + top 16 + bottom 16 —
   // the log's 4px vertical padding sits INSIDE the client area, and the 1px
-  // ring is a layout-neutral box-shadow, so neither subtracts): 700 → 616 →
-  // 19; 636 → 552 → 17. Sub-635 the banner auto-hides, so the top anchor is
-  // the 16px stage gap and clientH = stageH − 40: 450 → 410 → 13;
-  // 400 → 360 → 11.
+  // ring is a layout-neutral box-shadow, so neither subtracts):
+  // 700 → clientH 616 (700−84) → 19; 636 → clientH 552 (636−84) → 17.
+  // Sub-636 the banner auto-hides, so the top anchor is the 16px stage gap
+  // and clientH = stageH − 40: 450 → clientH 410 (450−40) → 13;
+  // 400 → clientH 360 (400−40) → 11.
   function dockedLogPerCol() {
     return Math.max(1, Math.floor(logAreaEl.clientHeight / 31));
   }
@@ -1410,7 +1464,7 @@
     } else {
       const edge = drawerOpen
         ? controlDrawer.children[0].getBoundingClientRect().right
-        : controlTab.getBoundingClientRect().right;
+        : faceTab.getBoundingClientRect().right;
       leftBand = (edge - sr.left) + CLEARANCE;
     }
     wrap.style.left = Math.max(0, leftBand) + 'px';
@@ -1430,13 +1484,13 @@
     logWrapEl.classList.toggle('log-right', logRightDocked);
     logWrapEl.style.top = logRightDocked ? (bannerBottom + CLEARANCE) + 'px' : '';
     // Panel top (the wrapper is stage-absolute, so stage-relative offsets).
-    // Stage taller than 784 (bottom-docked log) → vertically center the
+    // Stage taller than 785 (bottom-docked log) → vertically center the
     // drawer unit in the empty space between the banner bottom and the Move
-    // Log top, clamped so it never overlaps the banner. Stage 784 or below
-    // (right-docked log) → at 635 or above the panel fits alongside the log,
+    // Log top, clamped so it never overlaps the banner. Stage 785 or below
+    // (right-docked log) → at 636 or above the panel fits alongside the log,
     // so center it between the banner bottom and the STAGE bottom (the
     // right-docked log no longer spans the bottom edge, so the whole stage
-    // height is available); below 635 top-pin it to the same live value as
+    // height is available); below 636 top-pin it to the same live value as
     // the canvas's top edge (banner height + 16) — it may overflow the
     // stage bottom and clip, by explicit decision (no guard).
     let panelTop;
@@ -1525,7 +1579,7 @@
   // returning the stage's box and every per-frame layout read (and the
   // rAF/render loop, which renders into the unchanged canvas size) stays
   // harmless. Toggled instantly in both directions (a mode switch, no
-  // animation), at boot and on every resize (like the 784 band re-eval).
+  // animation), at boot and on every resize (like the 785 band re-eval).
   const minvpMsg = document.getElementById('minvp-message');
   minvpMsg.children[1].textContent =
     `Minimum requirement: w=${MIN_STAGE_W}px, h=${MIN_STAGE_H}px`;
@@ -1538,7 +1592,7 @@
   /* ------------------------------------------------------------------------ *
    *  TOP BANNER AUTO-HIDE (stage height < PANEL_FIT_MIN)                   *
    * ---------------------------------------------------------------------- */
-  // Below PANEL_FIT_MIN (635 = 52 + 16 + 551 + 16 — the same measured fit
+  // Below PANEL_FIT_MIN (636 = 52 + 16 + 552 + 16 — the same measured fit
   // bound the panel's pinning branch uses) the banner AUTO-HIDES on the
   // first key press or pointer interaction — the same one-shot, document-
   // level CAPTURE pattern as the drag-hint dismiss (first event wins, no
@@ -1548,10 +1602,10 @@
   // untouched. applyCanvasRect reads the banner's LIVE rect (clamped at 0
   // — see above), so the canvas top band, the right-docked log top and the
   // panel placement re-center around it as it slides (tracked per frame,
-  // below). Crossing BACK to H >= 635 on a resize slides it in again;
-  // re-entering H < 635 re-arms, so the NEXT first interaction hides it
+  // below). Crossing BACK to H >= 636 on a resize slides it in again;
+  // re-entering H < 636 re-arms, so the NEXT first interaction hides it
   // again (one-shot per episode; the hide decision is pure height — panel
-  // open/closed is irrelevant). Only armed in the H < 635 state, so above
+  // open/closed is irrelevant). Only armed in the H < 636 state, so above
   // the bound no listener ever touches the banner.
   let bannerArmed = false;
   // While the banner slides (~.3s CSS transition) its live rect — and thus
@@ -1650,8 +1704,10 @@
     const openRight = shiftPx;
     // The tab's right edge (stage-relative) when closed: the card's right edge
     // then sits exactly on the stage's left edge, so it is just gap + tab width
-    // (transform-invariant, both elements share the sliding parent).
-    const tabOffset = controlTab.getBoundingClientRect().right - card.getBoundingClientRect().right;
+    // (transform-invariant, both elements share the sliding parent). The two
+    // tabs are grid-column-aligned, so either works; the face tab is used as
+    // the top anchor of the coupled unit.
+    const tabOffset = faceTab.getBoundingClientRect().right - card.getBoundingClientRect().right;
     const closedBand = tabOffset + CLEARANCE;
     const openBand = shiftPx + CLEARANCE;
     const targetR = drawerOpen ? shiftPx : 0;
@@ -1683,7 +1739,9 @@
   function closeControlDrawer() { if (drawerOpen) { drawerOpen = false; applyShift(true); } }
   // A click is enough to toggle: a tap on a real <button> in Safari fires a
   // click, so this works on iPad with no keyboard.  (Only the face buttons
-  // themselves need pointerup.)
+  // themselves need pointerup.)  BOTH tabs drive the same tied toggle (the
+  // TEMPORARY tie: either tab opens/closes both cards as one unit).
+  faceTab.onclick = toggleDrawer;
   controlTab.onclick = toggleDrawer;
 
   // The CDN Tailwind CSS is injected at runtime by a <script> (not a <style>),
@@ -1787,7 +1845,10 @@
     if (e.key === ' ' || e.code === 'Space') { solve(); e.preventDefault(); return; }
     if (e.key === '0') { resetCube(); return; }
     if (e.key === 's') scramble();
-    if (e.key === 'c' || e.key === 'C') { toggleDrawer(); return; }
+    // 'c' toggles the control drawer and 't' toggles the face drawer — with
+    // the TEMPORARY tie both slide as one unit, so each toggles both.
+    if ((e.key === 'c' || e.key === 'C') && !e.repeat) { toggleDrawer(); return; }
+    if ((e.key === 't' || e.key === 'T') && !e.repeat) { toggleDrawer(); return; }
   });
 
   // Step through the log one move at a time, moving the cursor. auto=false so
@@ -1862,9 +1923,9 @@
     // it depends on the stage's left edge. applyCanvasRect() inside re-sizes
     // the renderer + camera to the new empty rect.
     applyShift(false);
-    // Band re-evals on every resize (the 784/635 edges move with the height):
+    // Band re-evals on every resize (the 785/636 edges move with the height):
     // the min-viewport guard toggles in BOTH directions (mode switch), and
-    // the banner auto-hide re-arms / slides back in across H = 635.
+    // the banner auto-hide re-arms / slides back in across H = 636.
     checkMinViewport();
     manageBannerHide();
   });
@@ -1876,7 +1937,7 @@
   initSolver();
   // Boot-time band re-evals: show the min-viewport message if the window
   // starts below the minimum, and arm the banner auto-hide if the stage
-  // starts below 635.
+  // starts below 636.
   checkMinViewport();
   manageBannerHide();
   requestAnimationFrame(animate);
@@ -1984,7 +2045,7 @@
       const cr = renderer.domElement.getBoundingClientRect();
       const edge = drawerOpen
         ? controlDrawer.children[0].getBoundingClientRect().right
-        : controlTab.getBoundingClientRect().right;
+        : faceTab.getBoundingClientRect().right;
       const logRightDocked = logWrapEl.classList.contains('log-right');
       return {
         left: cr.left - sr.left, top: cr.top - sr.top,
