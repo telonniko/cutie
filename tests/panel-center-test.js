@@ -2,12 +2,14 @@
  * tests/panel-center-test.js — vertical placement of the control panel:
  *
  *   applyCanvasRect pins the drawer unit's wrapper top per stage height:
- *   stage height > 785 (bottom-docked Move Log)  ->  the unit is vertically
+ *   stage height > 660 (bottom-docked Move Log)  ->  the unit is vertically
  *                           CENTERED in the empty space between the top
  *                           banner's bottom edge and the Move Log wrapper's
  *                           top edge (equal gaps), clamped so it never
- *                           overlaps the banner;
- *   stage height 785 >= H >= 636 (right-docked
+ *                           overlaps the banner (the clamp KICKS in for
+ *                           661 <~ H <= ~700, where the 554px unit is
+ *                           taller than the banner-to-log space);
+ *   stage height 660 >= H >= 636 (right-docked
  *                           Move Log; the panel fits alongside it)  ->  the
  *                           unit is CENTERED between the banner bottom and
  *                           the STAGE bottom (the right-docked log no longer
@@ -23,12 +25,19 @@
  *
  *   Viewports (stage height = min(100dvh, 1276px), so it equals the
  *   viewport height below the cap):
- *     - 1440x900  (stage 900 > 785)   -> bottom-dock centering branch
- *     - 440x784   (stage 784 <= 785)  -> right dock; panel centered between
- *                                       banner bottom and stage bottom
- *     - 440x786   (stage 786 > 785)   -> bottom dock; panel centered between
+ *     - 1440x900  (stage 900 > 660)   -> bottom-dock centering branch
+ *     - 440x660   (stage 660 <= 660)  -> right dock (band boundary);
+ *                                       panel centered between banner bottom
+ *                                       and stage bottom
+ *     - 440x800   (stage 800 > 660)   -> bottom dock; panel centered between
  *                                       banner bottom and log top (equal gaps)
- *     - 1440x1366 (stage capped at 1276 > 785) -> centering branch at the
+ *     - 440x661   (stage 661 > 660)   -> bottom dock just above the band;
+ *                                       the 554px unit does not fit under
+ *                                       the banner -> clamped to the banner
+ *                                       bottom
+ *     - 440x635   (stage 635 < 636)   -> right dock; panel top-pinned at
+ *                                       banner bottom + 16
+ *     - 1440x1366 (stage capped at 1276 > 660) -> centering branch at the
  *       height cap
  *   The 1440-wide scenarios start the drawer OPEN (stage width > 750); the
  *   440-wide scenarios start it closed (only the top placement is asserted,
@@ -55,13 +64,17 @@ const TOL = 2; // px tolerance for "equal gaps" / "banner + 16" assertions
 
 const scenarios = [
   { w: 1440, h: 900,  branch: 'center-log',   docked: false, wide: true,
-    desc: 'bottom-dock centering (stage 900 > 785)' },
-  { w: 440,  h: 784,  branch: 'center-stage', docked: true,  wide: false,
-    desc: 'right dock: centered banner bottom <-> stage bottom (784 <= 785)' },
-  { w: 440,  h: 786,  branch: 'center-log',   docked: false, wide: false,
-    desc: 'bottom dock: centered banner bottom <-> log top (786 > 785)' },
+    desc: 'bottom-dock centering (stage 900 > 660)' },
+  { w: 440,  h: 660,  branch: 'center-stage', docked: true,  wide: false,
+    desc: 'right dock at the 660 boundary: centered banner bottom <-> stage bottom (660 <= 660)' },
+  { w: 440,  h: 800,  branch: 'center-log',   docked: false, wide: false,
+    desc: 'bottom dock: centered banner bottom <-> log top (800 > 660, unclamped)' },
+  { w: 440,  h: 661,  branch: 'clamped',      docked: false, wide: false,
+    desc: 'bottom dock just above the band: 554px unit clamped to the banner bottom (661 > 660)' },
+  { w: 440,  h: 635,  branch: 'pin',          docked: true,  wide: false,
+    desc: 'right dock below 636: top-pinned at banner bottom + 16 (635 < 636)' },
   { w: 1440, h: 1366, branch: 'center-log',   docked: false, wide: true,
-    desc: 'bottom-dock centering at height cap (stage 1276 > 785)' },
+    desc: 'bottom-dock centering at height cap (stage 1276 > 660)' },
 ];
 
 // Stage-relative measurements, mirroring how applyCanvasRect computes them:
@@ -76,13 +89,22 @@ function measure(page) {
     const unit = document.getElementById('control-drawer');
     const rel = r => ({ top: r.top - sr.top, bottom: r.bottom - sr.top, height: r.height });
     const bands = window.__RUBIKS__.canvasBands();
+    // Unit height = face card H + row gap + control card H, live-measured
+    // from the cards (the coupled #control-drawer rect equals this; in
+    // independent mode the control card is out of the grid flow and the
+    // element rect is shrunken, so measure the quantity the layout actually
+    // centers on — same definition as computeDrawerMode in index.html).
+    const cs = getComputedStyle(unit);
+    const unitH = document.getElementById('face-drawer-card').getBoundingClientRect().height
+      + (parseFloat(cs.rowGap) || 4)
+      + document.getElementById('control-drawer-card').getBoundingClientRect().height;
     return {
       stageH: sr.height,
       bannerBottom: bannerEl.getBoundingClientRect().bottom - sr.top,
       logTop: rel(logWrapEl.getBoundingClientRect()).top,
       docked: logWrapEl.classList.contains('log-right'),
       unitTop: rel(unit.getBoundingClientRect()).top,
-      unitH: unit.getBoundingClientRect().height,
+      unitH,
       canvasTop: bands.top,
       canvasTopBand: bands.bands.top,
     };
@@ -133,6 +155,19 @@ function measure(page) {
       check(tag(s) + 'unit does not overlap banner',
         m.unitTop >= m.bannerBottom - TOL,
         `unitTop=${m.unitTop.toFixed(1)}px bannerBottom=${m.bannerBottom.toFixed(1)}px`);
+    } else if (s.branch === 'pin') {
+      // Below 636: top-pinned at banner bottom + 16 (the canvas top band's
+      // live value); it may clip at the stage bottom — by decision, no guard.
+      check(tag(s) + 'panel top-pinned at banner + 16 (H < 636)',
+        near(m.unitTop - m.bannerBottom, 16),
+        `unitTop=${m.unitTop.toFixed(1)}px bannerBottom=${m.bannerBottom.toFixed(1)}px gap=${(m.unitTop - m.bannerBottom).toFixed(1)}px`);
+    } else if (s.branch === 'clamped') {
+      // Bottom-dock centering with the unit TALLER than the banner-to-log
+      // space: the Math.max(bannerBottom, ...) clamp pins it flush under the
+      // banner (equal gaps are impossible — the space is negative).
+      check(tag(s) + 'panel clamped flush to the banner bottom (space < unitH)',
+        near(m.unitTop, m.bannerBottom) && m.unitH > m.logTop - m.bannerBottom,
+        `unitTop=${m.unitTop.toFixed(1)}px bannerBottom=${m.bannerBottom.toFixed(1)}px logTop=${m.logTop.toFixed(1)}px unitH=${m.unitH.toFixed(1)}px`);
     } else {
       // Bottom dock: equidistant between the banner bottom and the log
       // wrapper's top edge (equal gaps), clamped off the banner.

@@ -11,7 +11,7 @@
  *   getBoundingClientRect must keep working so the per-frame layout code
  *   stays harmless, and the app reappears instantly on grow-back).
  *
- *   The guard is BIDIRECTIONAL (like the 784 band): boot check + the existing
+ *   The guard is BIDIRECTIONAL (like the 660 band): boot check + the existing
  *   window resize path; crossing either way toggles immediately (a mode
  *   switch — no animation). While hidden the rAF/render loop keeps running
  *   and the stage rect is unchanged (visibility doesn't affect layout), so

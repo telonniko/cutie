@@ -78,9 +78,9 @@
   }
   /* Control panel drawer: the coupled drawer unit (two stacked cards) slides
      in/out horizontally as one. The outer
-     element's top is set in applyCanvasRect: stage height > 785 (bottom-
+     element's top is set in applyCanvasRect: stage height > 660 (bottom-
      docked log) → vertically centered between the banner bottom and the
-     Move Log top (clamped not to overlap the banner); stage height <= 785
+     Move Log top (clamped not to overlap the banner); stage height <= 660
      (right-docked log) → at 636 or above the panel fits, so it is centered
      between the banner bottom and the STAGE bottom, below that it is
      top-pinned at the live banner height + 16 (may clip at the stage
@@ -101,9 +101,52 @@
      card↔tab gap-1.5. The .drawer-unit transform/transition above slides
      BOTH rows as one unit (the shift is measured against the cards' shared
      right edge — see applyShift in the module below). */
-  #control-drawer { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; }
+  #control-drawer { display: grid; grid-template-columns: 1fr auto; gap: 4px 6px; }
   /* The tab reads vertically, like a binder tab on the panel's right edge. */
   .writing-vertical { writing-mode: vertical-rl; text-orientation: mixed; }
+  /* INDEPENDENT drawer mode (the live space check in computeDrawerMode /
+     applyCanvasRect flips .independent on #control-drawer): the space below
+     the banner can't hold the whole 554px unit, so the cards stop moving
+     together and slide OFF THE STAGE'S LEFT EDGE INDIVIDUALLY — the same
+     off-stage position the coupled unit uses (per-card measured shift, see
+     applyShift), so a closed card is fully clipped by the stage's overflow
+     hidden with only its tab peeking in. The .drawer-unit transform is NOT
+     used in this mode (applyShift leaves .drawer-closed off). The control
+     card leaves the grid flow (absolute, bottom-anchored via
+     --ind-control-top: stage bottom − 16, or the bottom-docked log's top
+     − 16 — set in applyCanvasRect). The tabs go COMPACT: auto height
+     (label + padding only, no stretching to the card), horizontal text,
+     stacked vertically (4px row gap) with the stack top aligned with the
+     face card's top (the wrapper's top IS the face card's top in this
+     mode). Exactly one card is ever open (exclusive: 'none'|'face'|
+     'control' — see independentOpen). */
+  #control-drawer.independent { position: relative; } /* anchor for the absolutely placed control card + control tab */
+  #control-drawer.independent #face-drawer-card,
+  #control-drawer.independent #control-drawer-card { transition: transform .3s ease; }
+  #control-drawer.independent #face-drawer-card.face-closed { transform: translateX(var(--ind-shift)); }
+  #control-drawer.independent #control-drawer-card {
+    position: absolute; left: 0; top: var(--ind-control-top, 0px);
+  }
+  #control-drawer.independent #control-drawer-card.control-closed { transform: translateX(var(--ind-shift)); }
+  #control-drawer.independent #face-drawer-tab,
+  #control-drawer.independent #control-drawer-tab {
+    writing-mode: horizontal-tb;
+    padding-top: 8px; padding-bottom: 8px; /* compact: label + default padding only */
+    grid-column: 2; /* keep both tabs in the tab column when the control card leaves the flow */
+  }
+  #control-drawer.independent #face-drawer-tab {
+    align-self: start; /* row 1 top = the face card's top (stack top) */
+    border-top-left-radius: 12px; border-bottom-left-radius: 12px;
+  }
+  /* The compact control tab stacks DIRECTLY below the face tab (4px row
+     gap), not at grid row 2 (which would start at the face card's bottom):
+     it leaves the flow and is placed absolutely against the drawer by the
+     transform-invariant --ind-tab-left / --ind-tab-top (set in
+     applyCanvasRect's independent block). */
+  #control-drawer.independent #control-drawer-tab {
+    position: absolute; left: var(--ind-tab-left, 0px); top: var(--ind-tab-top, 0px);
+    border-top-left-radius: 12px; border-top-right-radius: 12px; border-bottom-left-radius: 12px;
+  }
   /* Move-log buttons: fixed 32px-wide tokens that auto-wrap at the panel's
      width, styled to match the face buttons. The width is fixed — never a
      fluid grid fraction — so the wrap layout is identical at every screen
@@ -320,8 +363,9 @@
        vertical tab (FACE (T)URN / (C)ONTROL) on its right edge; clicking
        EITHER tab toggles BOTH drawers. TEMPORARY tie: one drawerOpen state
        drives the pair, so they always open and close together as a single
-       .drawer-unit (same x-shift, same .3s ease slide, same reduced-motion
-       snap). 't' toggles the face drawer and 'c' toggles the control
+       .drawer-unit (same x-shift, same .3s ease slide — the slide runs
+       under prefers-reduced-motion too; only the animate=false paths snap).
+       't' toggles the face drawer and 'c' toggles the control
        drawer — with the tie, each toggles both. Width-dependent at start:
        on a wide screen (> 750px stage) both open straight away; on a narrow
        screen both stay closed and only the two tabs peek out. Each face
@@ -329,10 +373,10 @@
        no modifier — important on touch devices (e.g. iPad) that have no
        Shift key. -->
   <!-- Panel vertical placement: applyCanvasRect sets the wrapper's top on
-       startup / every resize / every band re-measure. Stage taller than 785px
+       startup / every resize / every band re-measure. Stage taller than 660px
        (bottom-docked log) → the unit is vertically centered between the
        banner bottom and the Move Log top, clamped so it never overlaps the
-       banner. At 785 or below (right-docked log) → at 636 or above the unit
+       banner. At 660 or below (right-docked log) → at 636 or above the unit
        is centered between the banner bottom and the stage bottom; below
        636 it is top-pinned at the banner height + 16px (the same live value
        the canvas's top band uses; may clip at the stage bottom). top-[68px]
@@ -848,7 +892,15 @@
   //   - playIndex < 0    -> nothing highlighted yet (empty when n === 0).
   // The #move-log panel has a max-height + overflow-y-auto, so the list scrolls
   // when it is taller than the panel; we also scroll the active button into view.
+  // Re-entry guard: applyCanvasRect's bottom-dock branch re-renders the log
+  // to flatten any stale .log-col split, and renderMoves' trailing layout
+  // pass re-enters applyCanvasRect — without the guard that pair is a
+  // synchronous infinite loop (renderMoves ↔ applyCanvasRect).
+  let renderMovesActive = false;
   function renderMoves() {
+    if (renderMovesActive) return; // re-entry from the layout pass: already rendering
+    renderMovesActive = true;
+    try {
     const n = state.moves.length;
     logCount.textContent = n + (n === 1 ? ' move' : ' moves');
     logEmpty.style.display = n ? 'none' : 'block';
@@ -907,11 +959,16 @@
     // The panel is always visible, so scroll the current move into view
     // unconditionally (block: 'nearest' touches only the log's own scroll).
     if (cur) cur.scrollIntoView({ block: 'nearest' });
-    // Right dock: adding/clearing moves can change the column count and thus
-    // the card width (and the log-scroll fallback). Run a layout pass so the
-    // canvas right band (16 + live card width) re-measures and the cube
-    // re-centers — snap, no animation.
-    if (logWrapEl.classList.contains('log-right')) applyCanvasRect();
+    // A move add/clear is a mode re-eval trigger: computeDrawerMode keys on
+    // the log height, so it can flip coupled<->independent here. Run a layout
+    // pass UNCONDITIONALLY (not only when right-docked): it re-evaluates the
+    // mode, re-measures the right band (16 + live card width — the column
+    // count, and thus the card width and the log-scroll fallback, can also
+    // change), and re-centers the canvas — snap, no animation.
+    applyCanvasRect();
+    } finally {
+      renderMovesActive = false;
+    }
   }
 
   // --- Move execution ---
@@ -1261,7 +1318,17 @@
   const controlDrawer = document.getElementById('control-drawer');
   const faceTab = document.getElementById('face-drawer-tab');
   const controlTab = document.getElementById('control-drawer-tab');
+  const faceCard = document.getElementById('face-drawer-card');
+  const controlCard = document.getElementById('control-drawer-card');
   let drawerOpen = false;
+  // COUPLED vs INDEPENDENT drawer mode (see computeDrawerMode below). Coupled
+  // is today's behavior (one unit, one shift, both tabs stretched); in
+  // independent mode the cards slide individually and exclusively.
+  let drawerMode = 'coupled';
+  // Independent mode's exclusive open state: at most ONE card open at a
+  // time. Separate from drawerOpen (the coupled state) — the mode decides
+  // which one the UI reads; both variables always exist.
+  let independentOpen = 'none'; // 'none' | 'face' | 'control'
   // Measure and snap the drawer to the freshly computed shift.  When animate is
   // false the transition is suppressed so an auto re-measurement can't slide the
   // panel on screen.  A transform never changes the observed box, so this can't
@@ -1291,35 +1358,59 @@
     // position instead of a stale mid-transition rect.
     const csTransform = getComputedStyle(controlDrawer).transform;
     const tx = csTransform === 'none' ? 0 : parseFloat(csTransform.split(',')[4]);
-    // The coupled unit's left band = the two cards' shared right edge: the
-    // face card (children[0]) is the grid's column-1 reference — the control
-    // card sits in the SAME grid column, so its right edge is identical —
-    // and anchoring that edge to the stage's left edge clears BOTH cards in
-    // one shift (the tabs peek in from that edge, as before).
-    const restRight = controlDrawer.children[0].getBoundingClientRect().right - tx;
-    const shift = -(restRight - stage.getBoundingClientRect().left);
+    // The face card (children[0])'s rest right edge (stage space) with the
+    // unit's current translateX subtracted: in coupled mode the unit's left
+    // band edge; in independent mode the unit itself is unshifted (tx is
+    // always 0 there) so this is just the face card's own rest edge.
+    const restRight = faceCard.getBoundingClientRect().right - tx;
+    const stageLeft = stage.getBoundingClientRect().left;
+    const shift = -(restRight - stageLeft);
+    // Per-card rest edges (independent mode only): each card slides off the
+    // STAGE'S left edge by its own shift, ending flush with it — the same
+    // fully-clipped rest position the coupled unit uses (the stage's
+    // overflow hidden clips both cards; the unshifted tabs peek in). The
+    // rest position is computed from LAYOUT geometry, not the current rect:
+    // both cards sit in grid column 1 at the wrapper's left (left-2 = 8px,
+    // which applyCanvasRect never changes), so rest right = 8 + card width.
+    // A rect-measured value would read the card's CURRENT (possibly
+    // shifted) position and feed the stale value back into the next pass.
+    const faceShift = -(8 + faceCard.getBoundingClientRect().width);
+    const controlShift = -(8 + controlCard.getBoundingClientRect().width);
     if (animate) {
       // User toggle: set the var (usually a no-op value-wise) WITHOUT
       // touching the class, then toggle the class so the transform change
       // happens with the CSS .3s transition active → slides both ways.
       controlDrawer.style.transition = '';
       controlDrawer.style.setProperty('--drawer-shift', shift + 'px');
-      controlDrawer.classList.toggle('drawer-closed', !drawerOpen);
+      faceCard.style.setProperty('--ind-shift', faceShift + 'px');
+      controlCard.style.setProperty('--ind-shift', controlShift + 'px');
+      controlDrawer.classList.toggle('drawer-closed', drawerMode === 'coupled' && !drawerOpen);
+      faceCard.classList.toggle('face-closed', drawerMode === 'independent' && independentOpen !== 'face');
+      controlCard.classList.toggle('control-closed', drawerMode === 'independent' && independentOpen !== 'control');
     } else {
       // Startup / resize / auto: suppress the transition BEFORE any style
       // change so the var + class toggle land instantly (no transition ever
       // starts), force a reflow, then restore — same-tick geometry reads
       // (startup width decision, canvas band) see the exact final position.
       controlDrawer.style.transition = 'none';
+      faceCard.style.transition = 'none';
+      controlCard.style.transition = 'none';
       controlDrawer.style.setProperty('--drawer-shift', shift + 'px');
-      controlDrawer.classList.toggle('drawer-closed', !drawerOpen);
+      faceCard.style.setProperty('--ind-shift', faceShift + 'px');
+      controlCard.style.setProperty('--ind-shift', controlShift + 'px');
+      controlDrawer.classList.toggle('drawer-closed', drawerMode === 'coupled' && !drawerOpen);
+      faceCard.classList.toggle('face-closed', drawerMode === 'independent' && independentOpen !== 'face');
+      controlCard.classList.toggle('control-closed', drawerMode === 'independent' && independentOpen !== 'control');
       void controlDrawer.offsetWidth;
       controlDrawer.style.transition = '';
+      faceCard.style.transition = '';
+      controlCard.style.transition = '';
     }
-    // Both tabs report the same (tied) open/closed state, each for its own
-    // card (aria-controls).
-    faceTab.setAttribute('aria-expanded', String(drawerOpen));
-    controlTab.setAttribute('aria-expanded', String(drawerOpen));
+    // aria-expanded: coupled → both tabs report the unit's state (today's
+    // behavior); independent → each tab reports its OWN card's state.
+    // aria-controls is static per card, unchanged.
+    faceTab.setAttribute('aria-expanded', String(drawerMode === 'independent' ? independentOpen === 'face' : drawerOpen));
+    controlTab.setAttribute('aria-expanded', String(drawerMode === 'independent' ? independentOpen === 'control' : drawerOpen));
     // The left band (and therefore the canvas rect) depends on the drawer's
     // position: track it per frame while the slide animates, or re-measure
     // immediately when the shift was snapped without animation.
@@ -1353,31 +1444,24 @@
   const MIN_STAGE_W = 390;
   const MIN_STAGE_H = 316;
   // Right-docked Move Log band (height-only, width-independent): stage
-  // height <= NARROW_LOG_FIT_MAX (785, inclusive). Above 785 the bottom dock
-  // has room for the panel + a 3-row log, so it stands; at 785 and below the
-  // log re-docks to the right edge. There is NO lower bound: below the old
-  // NARROW_LOG_FIT_MIN (636) the log is right-docked too — the old
-  // degenerate "bottom-docked but the pinned panel doesn't fit" case is
-  // resolved (the panel pins at banner + 16 and may clip at the stage
-  // bottom, by explicit decision). 785 rounds the live-measured bottom-dock
-  // fit minimum 784.5 up to the whole px and makes the fit point 785 itself
-  // right-dock: 784.5 = 52 + 16 + 552 + 16 + 144.5 + 4 (banner 52px, clear-
-  // ances, the 552px open Control-Panel unit — face card + 2px gap +
-  // control card, measured live — 144.5px 3-row Move Log card, and the
-  // wrapper's 4px bottom gap; 32x29 buttons, 2px gap, 31px row pitch).
-  // ~1-2px of platform metric drift (fonts/DPR) shifts the true fit point by
-  // the same amount; the worst case just above the boundary is the 16px
-  // clearance eroded by ~1-2px — an actual overlap would require H < 768.5,
-  // which is in-band, so the constant is safe without slack.
-  const NARROW_LOG_FIT_MAX = 785;
-  // Control-Panel fit bound for the right-docked band (its placement only):
-  // 52 + 16 + 552 + 16 — banner 52px + the top/bottom clearances + the 552px
-  // open drawer unit (face card + 2px gap + control card, re-measured after
-  // the drawer split — the old single 551px card gained one extra card
-  // padding pair + the 2px row gap minus the dropped face↔speed divider);
-  // the smallest stage the centered unit still fits. At 636 centering and
-  // pinning agree (panelTop = 52 + (636 - 52 - 552)/2 = 68), so the branch
-  // switch is continuous.
+  // height <= NARROW_LOG_FIT_MAX (660, inclusive) docks the log at the right
+  // edge; above 660 it bottom-docks. 660 is a device-fit threshold chosen
+  // against the supported device list (tests/README.md) — between 660 and
+  // the old measured fit point (784.5) the bottom dock is used even though
+  // the centered panel + 3-row log can get tighter than 16px; the owner is
+  // validating that layout on real devices. There is NO lower bound: below
+  // the panel fit bound (636) the log is right-docked too (the panel pins
+  // at banner + 16 and may clip at the stage bottom, by explicit decision).
+  const NARROW_LOG_FIT_MAX = 660;
+  // Control-Panel fit bound for the right-docked band (its placement only).
+  // Historical derivation: 52 + 16 + unitH + 16 (banner + clearances + the
+  // open drawer unit). The unit is now 554px (286 face + 4px gap + 264
+  // control — the gap went 2px -> 4px after the split), so the exact fit
+  // value would be 638; the constant is deliberately HELD AT 636 (owner's
+  // call — the 2px difference is within platform metric drift). At 636
+  // centering and pinning agree to within that 2px (panelTop = 52 + (636 -
+  // 52 - 554)/2 = 67 vs the pinned 68), so the branch switch stays
+  // effectively continuous.
   const PANEL_FIT_MIN = 636;
   // Signature of the current .log-col split (perCol × move count). When a
   // vertical resize changes perCol, the split goes stale — applyCanvasRect
@@ -1441,6 +1525,30 @@
     );
   }
 
+  // COUPLED vs INDEPENDENT drawer mode, computed from LIVE state (pure — no
+  // side effects): independent when the vertical space currently available
+  // to the drawer unit is < the live-measured unit height.
+  //   effTop    = live bannerBottom (clamped >= 0 — a hidden banner is 0)
+  //               + CLEARANCE
+  //   logTop    = bottom-docked log card's top edge (Infinity when the log
+  //               is right-docked — it doesn't occupy the bottom edge)
+  //   effBottom = logTop − CLEARANCE, or stageH − CLEARANCE when right-docked
+  //   unitH     = face card H + row gap + control card H (live, ≈ 554px)
+  //   mode      = space >= unitH ? 'coupled' : 'independent'
+  function computeDrawerMode() {
+    const sr = stage.getBoundingClientRect();
+    const bannerBottom = Math.max(0, bannerEl.getBoundingClientRect().bottom - sr.top);
+    const logTop = sr.height <= NARROW_LOG_FIT_MAX
+      ? Infinity
+      : (logWrapEl.getBoundingClientRect().top - sr.top);
+    const effBottom = (logTop === Infinity) ? sr.height - CLEARANCE : logTop - CLEARANCE;
+    const space = effBottom - (bannerBottom + CLEARANCE);
+    const unitH = faceCard.getBoundingClientRect().height
+      + (parseFloat(getComputedStyle(controlDrawer).rowGap) || 4)
+      + controlCard.getBoundingClientRect().height;
+    return space >= unitH ? 'coupled' : 'independent';
+  }
+
   // Size the canvas (wrap) to the empty rect and resize the renderer + camera
   // to match. `leftBandOverride` lets the drawer-slide tracking feed a
   // per-frame left band; without it the band is measured from the current
@@ -1462,10 +1570,27 @@
     if (leftBandOverride != null) {
       leftBand = leftBandOverride;
     } else {
-      const edge = drawerOpen
-        ? controlDrawer.children[0].getBoundingClientRect().right
-        : faceTab.getBoundingClientRect().right;
-      leftBand = (edge - sr.left) + CLEARANCE;
+      // The edge that bounds the empty space: coupled → the unit (open) or
+      // the face tab (closed — the peeking tab's edge); independent → the
+      // single OPEN card's right edge (its measured rest edge is off-stage,
+      // so a closed card reads 0), or the plain 16px clearance when both
+      // cards are closed — the compact tabs sit in the canvas's top-left
+      // corner (they're always-visible affordances), and reserving their
+      // full column-2 edge would crush the canvas at narrow widths.
+      if (drawerMode === 'independent' && independentOpen === 'none') {
+        leftBand = CLEARANCE;
+      } else {
+        let edge;
+        if (drawerMode === 'independent') {
+          edge = independentOpen === 'face' ? faceCard.getBoundingClientRect().right
+            : controlCard.getBoundingClientRect().right;
+        } else {
+          edge = drawerOpen
+            ? controlDrawer.children[0].getBoundingClientRect().right
+            : faceTab.getBoundingClientRect().right;
+        }
+        leftBand = (edge - sr.left) + CLEARANCE;
+      }
     }
     wrap.style.left = Math.max(0, leftBand) + 'px';
     wrap.style.top = topBand + 'px';
@@ -1484,27 +1609,85 @@
     logWrapEl.classList.toggle('log-right', logRightDocked);
     logWrapEl.style.top = logRightDocked ? (bannerBottom + CLEARANCE) + 'px' : '';
     // Panel top (the wrapper is stage-absolute, so stage-relative offsets).
-    // Stage taller than 785 (bottom-docked log) → vertically center the
+    // Stage taller than 660 (bottom-docked log) → vertically center the
     // drawer unit in the empty space between the banner bottom and the Move
-    // Log top, clamped so it never overlaps the banner. Stage 785 or below
+    // Log top, clamped so it never overlaps the banner. Stage 660 or below
     // (right-docked log) → at 636 or above the panel fits alongside the log,
     // so center it between the banner bottom and the STAGE bottom (the
     // right-docked log no longer spans the bottom edge, so the whole stage
     // height is available); below 636 top-pin it to the same live value as
     // the canvas's top edge (banner height + 16) — it may overflow the
     // stage bottom and clip, by explicit decision (no guard).
+    // The centering height is the COUPLED unit height, live-measured from the
+    // cards (face H + row gap + control H, ≈ 554px — the same quantity
+    // computeDrawerMode uses): #control-drawer's own rect would be shrunken
+    // in independent mode (the control card is out of the flow), and reusing
+    // the coupled value keeps the mode transitions above jump-free.
+    const faceH = faceCard.getBoundingClientRect().height;
+    const controlH = controlCard.getBoundingClientRect().height;
+    const unitH = faceH + (parseFloat(getComputedStyle(controlDrawer).rowGap) || 4) + controlH;
     let panelTop;
     if (stageH > NARROW_LOG_FIT_MAX) {
       const logTop = logWrapEl.getBoundingClientRect().top - sr.top;
-      const unitH = controlDrawer.getBoundingClientRect().height;
       panelTop = Math.max(bannerBottom, bannerBottom + (logTop - bannerBottom - unitH) / 2);
     } else if (stageH >= PANEL_FIT_MIN) {
-      const unitH = controlDrawer.getBoundingClientRect().height;
       panelTop = Math.max(bannerBottom, bannerBottom + (stageH - bannerBottom - unitH) / 2);
     } else {
       panelTop = bannerBottom + CLEARANCE;
     }
+    // COUPLED vs INDEPENDENT mode (see computeDrawerMode): re-evaluated on
+    // EVERY layout pass — boot, resize, banner hide/show slide frames, log
+    // height changes (move add/clear) — so a mode flip and its transition
+    // rules land in the SAME pass (no flicker):
+    //   coupled → independent, unit open  → close BOTH (clean state), snap:
+    //     each card's independent shift ends exactly where the unit's shift
+    //     ends, so the class swap is invisible;
+    //   independent → coupled, a card open → open the unit (both), animated:
+    //     the unit's rest position coincides with the cards' current
+    //     positions, so the .3s slide carries them over with no jump.
+    const mode = computeDrawerMode();
+    if (mode !== drawerMode) {
+      const fromCoupled = drawerMode === 'coupled';
+      let animate;
+      if (fromCoupled) {
+        if (drawerOpen) drawerOpen = false; // close both → independentOpen 'none'
+        independentOpen = 'none';
+        animate = false;
+      } else {
+        if (independentOpen !== 'none') drawerOpen = true; // open the unit (both)
+        animate = true;
+      }
+      drawerMode = mode;
+      controlDrawer.classList.toggle('independent', mode === 'independent');
+      // Commits transforms + aria; its tail re-enters this pass with the
+      // resolved mode (computeDrawerMode now agrees → no transition loop).
+      applyShift(animate);
+    }
+    // Wrapper top: the coupled unit's top — or the FACE card's top in
+    // independent mode (the same placement logic now anchors the face card;
+    // the tab stack's top follows the wrapper, so it aligns with the face
+    // card's top).
     controlDrawer.parentElement.style.top = panelTop + 'px';
+    if (drawerMode === 'independent') {
+      // Control card: bottom-anchored — 16px above the stage bottom (log
+      // right-docked: the bottom edge is free) or 16px above the
+      // bottom-docked log card's top edge. --ind-control-top is a TOP,
+      // and it is WRAPPER-relative (the card is absolutely positioned
+      // inside the drawer, whose positioned ancestor is the wrapper at
+      // top = panelTop), so subtract panelTop.
+      const effBottom = logRightDocked ? stageH - CLEARANCE
+        : (logWrapEl.getBoundingClientRect().top - sr.top) - CLEARANCE;
+      controlCard.style.setProperty('--ind-control-top', (effBottom - controlH - panelTop) + 'px');
+      // Tab stack: the compact control tab sits directly below the compact
+      // face tab (4px row gap) in the top-left — absolute inside the drawer
+      // (the grid row 2 would start at the face card's bottom instead). x =
+      // face card width + column gap (same column-2 edge as the face tab);
+      // y = face tab height + row gap. Both are transform-invariant.
+      const rowGapV = parseFloat(getComputedStyle(controlDrawer).rowGap) || 4;
+      const colGapV = parseFloat(getComputedStyle(controlDrawer).columnGap) || 6;
+      controlTab.style.setProperty('--ind-tab-left', (faceCard.getBoundingClientRect().width + colGapV) + 'px');
+      controlTab.style.setProperty('--ind-tab-top', (faceTab.getBoundingClientRect().height + rowGapV) + 'px');
+    }
     let bottomBand;
     if (logRightDocked) {
       // Card width for the current column count (1-column minimum at 0
@@ -1579,7 +1762,7 @@
   // returning the stage's box and every per-frame layout read (and the
   // rAF/render loop, which renders into the unchanged canvas size) stays
   // harmless. Toggled instantly in both directions (a mode switch, no
-  // animation), at boot and on every resize (like the 785 band re-eval).
+  // animation), at boot and on every resize (like the 660 band re-eval).
   const minvpMsg = document.getElementById('minvp-message');
   minvpMsg.children[1].textContent =
     `Minimum requirement: w=${MIN_STAGE_W}px, h=${MIN_STAGE_H}px`;
@@ -1592,8 +1775,8 @@
   /* ------------------------------------------------------------------------ *
    *  TOP BANNER AUTO-HIDE (stage height < PANEL_FIT_MIN)                   *
    * ---------------------------------------------------------------------- */
-  // Below PANEL_FIT_MIN (636 = 52 + 16 + 552 + 16 — the same measured fit
-  // bound the panel's pinning branch uses) the banner AUTO-HIDES on the
+  // Below PANEL_FIT_MIN (636 — held constant; see the derivation above,
+  // the same bound the panel's pinning branch uses) the banner AUTO-HIDES on the
   // first key press or pointer interaction — the same one-shot, document-
   // level CAPTURE pattern as the drag-hint dismiss (first event wins, no
   // propagation stopped, listeners removed). "Hide" slides the banner OUT
@@ -1694,8 +1877,15 @@
   let bandTrackRAF = 0;
   function startBandTracking() {
     cancelAnimationFrame(bandTrackRAF);
-    const card = controlDrawer.children[0];
-    const shiftPx = Math.abs(parseFloat(controlDrawer.style.getPropertyValue('--drawer-shift')) || 0);
+    // The card whose slide moves the left band: the whole unit (coupled —
+    // the face card is the unit's transform anchor) or the single card that
+    // just toggled (independent — each card slides on its own shift).
+    const card = drawerMode === 'independent'
+      ? (independentOpen === 'control' ? controlCard : faceCard)
+      : controlDrawer.children[0];
+    const shiftPx = Math.abs(parseFloat(
+      (drawerMode === 'independent' ? card.style.getPropertyValue('--ind-shift')
+        : controlDrawer.style.getPropertyValue('--drawer-shift')) || 0));
     if (!shiftPx) { applyCanvasRect(); return; } // no measured shift: nothing to track
     // The card's right edge (stage-relative) at each rest state: closed, it
     // sits exactly on the stage's left edge (0 — the shift was measured from
@@ -1704,13 +1894,25 @@
     const openRight = shiftPx;
     // The tab's right edge (stage-relative) when closed: the card's right edge
     // then sits exactly on the stage's left edge, so it is just gap + tab width
-    // (transform-invariant, both elements share the sliding parent). The two
-    // tabs are grid-column-aligned, so either works; the face tab is used as
-    // the top anchor of the coupled unit.
-    const tabOffset = faceTab.getBoundingClientRect().right - card.getBoundingClientRect().right;
-    const closedBand = tabOffset + CLEARANCE;
+    // (transform-invariant). Coupled: card and tab share the sliding unit, so
+    // the live delta IS that gap + width. Independent: only the CARDS
+    // transform (the tab does not), so the live delta would carry the card's
+    // current shift — measure the invariant pieces instead (column gap +
+    // tab width).
+    const tabOffset = drawerMode === 'independent'
+      ? faceTab.getBoundingClientRect().width + (parseFloat(getComputedStyle(controlDrawer).columnGap) || 0)
+      : faceTab.getBoundingClientRect().right - card.getBoundingClientRect().right;
+    // closedBand = the band when the tracked card is fully closed: coupled →
+    // the peeking tab's edge + 16; independent → the PLAIN 16px clearance —
+    // with the card closed, BOTH cards are closed (each card slides
+    // exclusively), and the static both-closed band is the 16px clearance
+    // (the compact tabs sit in the canvas's top-left corner, cf.
+    // applyCanvasRect) — tabOffset would pop the band mid-slide.
+    const closedBand = drawerMode === 'independent'
+      ? CLEARANCE
+      : tabOffset + CLEARANCE;
     const openBand = shiftPx + CLEARANCE;
-    const targetR = drawerOpen ? shiftPx : 0;
+    const targetR = (drawerMode === 'independent' ? independentOpen !== 'none' : drawerOpen) ? shiftPx : 0;
     let still = 0, total = 0;
     const step = () => {
       bandTrackRAF = 0;
@@ -1735,14 +1937,23 @@
   }
 
   function toggleDrawer() { drawerOpen = !drawerOpen; applyShift(true); }
+  // Independent mode: toggle ONE card, exclusively (opening the other closes
+  // the first — both commit in one animated pass). Coupled mode falls through
+  // to the unit toggle (both cards, today's behavior).
+  function toggleCardDrawer(which) {
+    if (drawerMode !== 'independent') { toggleDrawer(); return; }
+    if (independentOpen === which) independentOpen = 'none';
+    else independentOpen = which;
+    applyShift(true);
+  }
   // Close the drawer (if open), sliding the panel off the left edge.
   function closeControlDrawer() { if (drawerOpen) { drawerOpen = false; applyShift(true); } }
   // A click is enough to toggle: a tap on a real <button> in Safari fires a
-  // click, so this works on iPad with no keyboard.  (Only the face buttons
-  // themselves need pointerup.)  BOTH tabs drive the same tied toggle (the
-  // TEMPORARY tie: either tab opens/closes both cards as one unit).
-  faceTab.onclick = toggleDrawer;
-  controlTab.onclick = toggleDrawer;
+  // click, so this works on iPad with no keyboard. Coupled: either tab
+  // toggles the unit (the TEMPORARY tie); independent: each tab toggles its
+  // own card exclusively.
+  faceTab.onclick = () => toggleCardDrawer('face');
+  controlTab.onclick = () => toggleCardDrawer('control');
 
   // The CDN Tailwind CSS is injected at runtime by a <script> (not a <style>),
   // so the w-12 / gap / p-3 columns may not have their final width when the
@@ -1774,7 +1985,10 @@
   // layout is final.  (The bottom Move Log panel is always visible and needs
   // no startup decision.)
   function decideStartupControlDrawer() {
-    drawerOpen = stage.getBoundingClientRect().width > 750;
+    // The width rule is the coupled startup decision (unchanged). In
+    // independent mode the unit state is meaningless — the drawer unit
+    // starts closed (independentOpen 'none', both cards off-stage).
+    drawerOpen = stage.getBoundingClientRect().width > 750 && drawerMode === 'coupled';
     applyShift(false);
   }
 
@@ -1845,10 +2059,12 @@
     if (e.key === ' ' || e.code === 'Space') { solve(); e.preventDefault(); return; }
     if (e.key === '0') { resetCube(); return; }
     if (e.key === 's') scramble();
-    // 'c' toggles the control drawer and 't' toggles the face drawer — with
-    // the TEMPORARY tie both slide as one unit, so each toggles both.
-    if ((e.key === 'c' || e.key === 'C') && !e.repeat) { toggleDrawer(); return; }
-    if ((e.key === 't' || e.key === 'T') && !e.repeat) { toggleDrawer(); return; }
+    // 't' toggles the face drawer and 'c' toggles the control drawer.
+    // Coupled (TEMPORARY tie): the cards slide as one unit, so each key
+    // toggles both (the unit). Independent: each key toggles its OWN card,
+    // exclusively (opening one closes the other).
+    if ((e.key === 'c' || e.key === 'C') && !e.repeat) { toggleCardDrawer('control'); return; }
+    if ((e.key === 't' || e.key === 'T') && !e.repeat) { toggleCardDrawer('face'); return; }
   });
 
   // Step through the log one move at a time, moving the cursor. auto=false so
@@ -1923,7 +2139,7 @@
     // it depends on the stage's left edge. applyCanvasRect() inside re-sizes
     // the renderer + camera to the new empty rect.
     applyShift(false);
-    // Band re-evals on every resize (the 785/636 edges move with the height):
+    // Band re-evals on every resize (the 660/636 edges move with the height):
     // the min-viewport guard toggles in BOTH directions (mode switch), and
     // the banner auto-hide re-arms / slides back in across H = 636.
     checkMinViewport();
@@ -2043,9 +2259,19 @@
     canvasBands: () => {
       const sr = stage.getBoundingClientRect();
       const cr = renderer.domElement.getBoundingClientRect();
-      const edge = drawerOpen
-        ? controlDrawer.children[0].getBoundingClientRect().right
-        : faceTab.getBoundingClientRect().right;
+      let edge;
+      if (drawerMode === 'independent') {
+        // Mirror applyCanvasRect's left band exactly: both cards closed is
+        // the plain 16px clearance (the compact tabs sit in the canvas's
+        // top-left corner, not a reserved band).
+        edge = independentOpen === 'face' ? faceCard.getBoundingClientRect().right
+          : independentOpen === 'control' ? controlCard.getBoundingClientRect().right
+          : (independentOpen === 'none' ? sr.left : faceTab.getBoundingClientRect().right);
+      } else {
+        edge = drawerOpen
+          ? controlDrawer.children[0].getBoundingClientRect().right
+          : faceTab.getBoundingClientRect().right;
+      }
       const logRightDocked = logWrapEl.classList.contains('log-right');
       return {
         left: cr.left - sr.left, top: cr.top - sr.top,
@@ -2078,6 +2304,9 @@
     syncLog: () => { state.playIndex = state.moves.length; renderMoves(); },
 
     isSolved: () => isSolved(cubies),
+    // Drawer mode + open state (tests/drawer-mode-test.js): coupled reads
+    // drawerOpen; independent reads independentOpen ('none'|'face'|'control').
+    drawerState: () => ({ mode: drawerMode, drawerOpen, independentOpen }),
     waitUntilIdle: (maxMs = 10000) => new Promise(res => {
       const t0 = performance.now();
       const tick = () => { if (!state.busy || performance.now() - t0 > maxMs) return res(); setTimeout(tick, 60); };

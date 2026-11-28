@@ -2,8 +2,9 @@
  * tests/banner-hide-test.js — top-banner auto-hide below stage height 636:
  *
  *   When the stage height H < 636 (the existing PANEL_FIT_MIN measured fit:
- *   52 + 16 + 552 + 16 — banner 52px + top/bottom clearances + the 552px
- *   open drawer unit, re-measured after the drawer split into the stacked
+ *   52 + 16 + 554 + 16 — banner 52px + top/bottom clearances + the 554px
+ *   open drawer unit (286 face + 4px gap + 264 control), re-measured after
+ *   the drawer split into the stacked
  *   Face Turn + Control cards), the top banner AUTO-HIDES on the FIRST key
  *   press or pointer interaction — the same one-shot, document-level CAPTURE pattern as the
  *   drag-hint dismiss (first event wins, propagation untouched, listeners
@@ -28,8 +29,11 @@
  *   drawer starts closed):
  *     - 440x600 (H < 636): boot visible -> keydown hides (offscreen, all
  *       three tops ≈ 16) -> moves still count with the banner offscreen ->
- *       resize 600 -> 700 (banner back, tops ≈ 68) -> 700 -> 600 (next
- *       interaction, a pointerdown, hides it again)
+ *       resize 600 -> 700 (banner back, canvas top ≈ 68; the log is now
+ *       OUT of the right-dock band — band max is 660 — so it bottom-docks
+ *       and the panel centers between the banner bottom and the log top,
+ *       just fitting with ~4px gaps) -> 700 -> 600 (next interaction, a
+ *       pointerdown, hides it again)
  *     - 440x635 (H < 636, one px below fit): the first interaction hides
  *       the banner (exact-boundary pair with 636)
  *     - 440x636 (H == PANEL_FIT_MIN, exactly at fit): interactions do NOT
@@ -89,6 +93,14 @@ function measure(page) {
       logTop: card.getBoundingClientRect().top - sr.top,
       docked: logWrapEl.classList.contains('log-right'),
       unitTop: unit.getBoundingClientRect().top - sr.top,
+      // Unit height = face card H + row gap + control card H, live-measured
+      // from the cards (in independent mode the control card is out of the
+      // grid flow and #control-drawer's rect is shrunken; the layout still
+      // centers on the same quantity — see computeDrawerMode in index.html).
+      unitH: document.getElementById('face-drawer-card').getBoundingClientRect().height
+        + (parseFloat(getComputedStyle(unit).rowGap) || 4)
+        + document.getElementById('control-drawer-card').getBoundingClientRect().height,
+      logWrapTop: logWrapEl.getBoundingClientRect().top - sr.top,
       counter: document.getElementById('move-counter').textContent,
     minvpShown: document.getElementById('minvp-message').classList.contains('show'),
     };
@@ -152,18 +164,24 @@ function measure(page) {
     `counter="${m.counter}" bannerTop=${m.bannerTop.toFixed(1)}px`);
 
   // --- Resize 600 -> 700 (crosses H >= 636): the banner slides back in.
+  //   At 700 the stage is OUT of the right-dock band (band max is now 660),
+  //   so the log bottom-docks; only the canvas top band keeps the
+  //   banner + 16 anchor.
   await page.setViewportSize({ width: 440, height: 700 });
   await page.waitForTimeout(SLIDE_MS);
   m = await measure(page);
   check(tag + 'banner back in view at 700 (top ~ 0, class removed)',
     !m.bannerHidden && near(m.bannerTop, 0),
     `top=${m.bannerTop.toFixed(1)}px hidden=${m.bannerHidden}`);
-  check(tag + 'layout back at banner + 16 (~68) at 700',
-    near(m.canvasTop, m.bannerBottom + 16) && near(m.logTop, m.bannerBottom + 16),
-    `canvasTop=${m.canvasTop.toFixed(1)}px logTop=${m.logTop.toFixed(1)}px bannerBottom=${m.bannerBottom.toFixed(1)}px`);
-  check(tag + 'panel centered again at 700 (H >= 636 branch, not pinned at 16)',
-    m.unitTop > 50 && near(m.unitTop, 52 + (700 - 52 - 552) / 2),
-    `unitTop=${m.unitTop.toFixed(1)}px expected≈${(52 + (700 - 52 - 552) / 2).toFixed(1)}px`);
+  check(tag + 'canvas top back at banner + 16 (~68) at 700',
+    near(m.canvasTop, m.bannerBottom + 16),
+    `canvasTop=${m.canvasTop.toFixed(1)}px bannerBottom=${m.bannerBottom.toFixed(1)}px`);
+  check(tag + 'log bottom-docked at 700 (out-of-band: band max is now 660)',
+    !m.docked && m.logWrapTop > 300,
+    `docked=${m.docked} logTop=${m.logTop.toFixed(1)}px logWrapTop=${m.logWrapTop.toFixed(1)}px`);
+  check(tag + 'panel centered on the bottom-dock branch at 700 (banner bottom <-> log top, unit 554 just fits: ~4px gaps)',
+    m.unitTop > 30 && near(m.unitTop - m.bannerBottom, m.logWrapTop - (m.unitTop + m.unitH)),
+    `unitTop=${m.unitTop.toFixed(1)}px bannerBottom=${m.bannerBottom.toFixed(1)}px logWrapTop=${m.logWrapTop.toFixed(1)}px unitH=${m.unitH.toFixed(1)}px gapAbove=${(m.unitTop - m.bannerBottom).toFixed(1)}px gapBelow=${(m.logWrapTop - m.unitTop - m.unitH).toFixed(1)}px`);
 
   // --- Resize 700 -> 600 (re-enters H < 636): re-armed, so the NEXT first
   //   interaction (here a pointerdown) hides it again (one-shot per episode).
