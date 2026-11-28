@@ -1348,10 +1348,10 @@
   const CLEARANCE = 16;
   // Minimum-viewport guard (viewport, not stage — see checkMinViewport below):
   // below this in either dimension a full-screen message covers the app and
-  // the stage is hidden with `visibility: hidden`. Placeholder values — to be
-  // replaced by the actual measured minimums later.
-  const MIN_STAGE_W = 374;
-  const MIN_STAGE_H = 374;
+  // the stage is hidden with `visibility: hidden`. Device-derived minimums
+  // (the app must work at w >= 390 and h >= 316 — see tests/README.md device list).
+  const MIN_STAGE_W = 390;
+  const MIN_STAGE_H = 316;
   // Right-docked Move Log band (height-only, width-independent): stage
   // height <= NARROW_LOG_FIT_MAX (785, inclusive). Above 785 the bottom dock
   // has room for the panel + a 3-row log, so it stands; at 785 and below the

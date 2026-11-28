@@ -253,3 +253,24 @@ reservation is 0 while the log is right-docked), `isSolved`, and
 `waitUntilIdle`. State changes go through the real UI (clicking the
 Scramble/Solve buttons), so tests reflect the app's current behavior. The
 Playwright tests above rely on it.
+
+
+## Device Dimensions
+
+This app is expected to work on the following devices, in both orientations.
+
+**iPhone SE**
+- landscape: w=728px, h=316px
+- portrait:  w=290px, h=699px
+
+**iPhone Pro Max**
+- landscape: w=832px, h=330px
+- portrait:  w=440px, h=795px
+
+**iPad Mini**
+- landscape: w=1133px, h=654px
+- portrait:  w=744px,  h=1043px
+
+**iPad Pro**
+- landscape: w=1366px, h=934px
+- portrait:  w=1024px, h=1276px
