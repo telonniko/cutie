@@ -114,38 +114,55 @@
      used in this mode (applyShift leaves .drawer-closed off). The control
      card leaves the grid flow (absolute, bottom-anchored via
      --ind-control-top: stage bottom − 16, or the bottom-docked log's top
-     − 16 — set in applyCanvasRect). The tabs go COMPACT: auto height
-     (label + padding only, no stretching to the card), horizontal text,
-     stacked vertically (4px row gap) with the stack top aligned with the
-     face card's top (the wrapper's top IS the face card's top in this
-     mode). Exactly one card is ever open (exclusive: 'none'|'face'|
+     − 16 — set in applyCanvasRect). The tabs form an ATTACHED VERTICAL
+     GROUP: one column at the face card's right edge + the 6px column gap
+     (both tabs share the same x, --ind-tab-left), spanning the face
+     card's top to the control card's bottom (the same span the coupled
+     unit occupies — group top = face card top = wrapper top), with the
+     4px row gap between them and each tab's height = (span − gap)/2
+     (--ind-tab-height, set in applyCanvasRect): overlap-proof by
+     construction at any height. The tabs RIDE their cards: each is
+     placed at the shared open x (the face card's right edge + the 6px
+     column gap, --ind-tab-left) and, when its own card is closed, gets
+     that card's translateX(var(--ind-shift)) — so a closed tab peeks in
+     at x 6 (the closed card's right edge 0 + the gap), sliding back in
+     sync with its card (the .3s transition below covers the tabs too),
+     and an open tab hugs its card's right edge. Vertical text (the tabs
+     keep the HTML class's .writing-vertical) and the same ring/blur
+     styling family as the coupled tabs. Exactly one card is ever open (exclusive: 'none'|'face'|
      'control' — see independentOpen). */
   #control-drawer.independent { position: relative; } /* anchor for the absolutely placed control card + control tab */
   #control-drawer.independent #face-drawer-card,
-  #control-drawer.independent #control-drawer-card { transition: transform .3s ease; }
+  #control-drawer.independent #control-drawer-card,
+  #control-drawer.independent #face-drawer-tab,
+  #control-drawer.independent #control-drawer-tab { transition: transform .3s ease; }
   #control-drawer.independent #face-drawer-card.face-closed { transform: translateX(var(--ind-shift)); }
   #control-drawer.independent #control-drawer-card {
     position: absolute; left: 0; top: var(--ind-control-top, 0px);
   }
   #control-drawer.independent #control-drawer-card.control-closed { transform: translateX(var(--ind-shift)); }
+  /* Closed tabs ride their cards (peek at x 6 = closed card right 0 + 6); open tabs hug the card's right edge. */
+  #control-drawer.independent #face-drawer-tab.face-closed { transform: translateX(var(--ind-shift)); }
+  #control-drawer.independent #control-drawer-tab.control-closed { transform: translateX(var(--ind-shift)); }
   #control-drawer.independent #face-drawer-tab,
   #control-drawer.independent #control-drawer-tab {
-    writing-mode: horizontal-tb;
-    padding-top: 8px; padding-bottom: 8px; /* compact: label + default padding only */
-    grid-column: 2; /* keep both tabs in the tab column when the control card leaves the flow */
-  }
-  #control-drawer.independent #face-drawer-tab {
-    align-self: start; /* row 1 top = the face card's top (stack top) */
-    border-top-left-radius: 12px; border-bottom-left-radius: 12px;
-  }
-  /* The compact control tab stacks DIRECTLY below the face tab (4px row
-     gap), not at grid row 2 (which would start at the face card's bottom):
-     it leaves the flow and is placed absolutely against the drawer by the
-     transform-invariant --ind-tab-left / --ind-tab-top (set in
-     applyCanvasRect's independent block). */
-  #control-drawer.independent #control-drawer-tab {
-    position: absolute; left: var(--ind-tab-left, 0px); top: var(--ind-tab-top, 0px);
-    border-top-left-radius: 12px; border-top-right-radius: 12px; border-bottom-left-radius: 12px;
+    /* Attached group: both tabs leave the grid flow and are placed
+       absolutely against the drawer (position: relative above) — one
+       shared column at the OPEN x (the face card's right edge + column
+       gap, --ind-tab-left, inherited by both). Each tab mirrors its card
+       via the .face-closed/.control-closed translateX above (set by
+       applyShift), so the closed tabs slide back with their cards to
+       peek at x 6, and the open tab hugs its card's right edge. Each tab's top
+       (--ind-tab-top) and height (--ind-tab-height) are set in
+       applyCanvasRect's independent block: face tab at the group top, the
+       control tab 4px (the row gap) below it, equal heights =
+       (span − 4)/2, span = face card top → control card bottom.
+       Vertical text: no writing-mode override — the tabs keep their
+       HTML class's .writing-vertical, like the coupled tabs. */
+    position: absolute;
+    left: var(--ind-tab-left, 0px);
+    top: var(--ind-tab-top, 0px);
+    height: var(--ind-tab-height, 0px);
   }
   /* Move-log buttons: fixed 32px-wide tokens that auto-wrap at the panel's
      width, styled to match the face buttons. The width is fixed — never a
@@ -1384,9 +1401,16 @@
       controlDrawer.style.setProperty('--drawer-shift', shift + 'px');
       faceCard.style.setProperty('--ind-shift', faceShift + 'px');
       controlCard.style.setProperty('--ind-shift', controlShift + 'px');
+      // The tabs ride their cards: same per-card shift + closed class, so each
+      // tab slides with its card (same .3s transition) and peeks at x 6 when
+      // its card is closed, hugging the card's right edge when it's open.
+      faceTab.style.setProperty('--ind-shift', faceShift + 'px');
+      controlTab.style.setProperty('--ind-shift', controlShift + 'px');
       controlDrawer.classList.toggle('drawer-closed', drawerMode === 'coupled' && !drawerOpen);
       faceCard.classList.toggle('face-closed', drawerMode === 'independent' && independentOpen !== 'face');
       controlCard.classList.toggle('control-closed', drawerMode === 'independent' && independentOpen !== 'control');
+      faceTab.classList.toggle('face-closed', drawerMode === 'independent' && independentOpen !== 'face');
+      controlTab.classList.toggle('control-closed', drawerMode === 'independent' && independentOpen !== 'control');
     } else {
       // Startup / resize / auto: suppress the transition BEFORE any style
       // change so the var + class toggle land instantly (no transition ever
@@ -1395,16 +1419,24 @@
       controlDrawer.style.transition = 'none';
       faceCard.style.transition = 'none';
       controlCard.style.transition = 'none';
+      faceTab.style.transition = 'none';
+      controlTab.style.transition = 'none';
       controlDrawer.style.setProperty('--drawer-shift', shift + 'px');
       faceCard.style.setProperty('--ind-shift', faceShift + 'px');
       controlCard.style.setProperty('--ind-shift', controlShift + 'px');
+      faceTab.style.setProperty('--ind-shift', faceShift + 'px');
+      controlTab.style.setProperty('--ind-shift', controlShift + 'px');
       controlDrawer.classList.toggle('drawer-closed', drawerMode === 'coupled' && !drawerOpen);
       faceCard.classList.toggle('face-closed', drawerMode === 'independent' && independentOpen !== 'face');
       controlCard.classList.toggle('control-closed', drawerMode === 'independent' && independentOpen !== 'control');
+      faceTab.classList.toggle('face-closed', drawerMode === 'independent' && independentOpen !== 'face');
+      controlTab.classList.toggle('control-closed', drawerMode === 'independent' && independentOpen !== 'control');
       void controlDrawer.offsetWidth;
       controlDrawer.style.transition = '';
       faceCard.style.transition = '';
       controlCard.style.transition = '';
+      faceTab.style.transition = '';
+      controlTab.style.transition = '';
     }
     // aria-expanded: coupled → both tabs report the unit's state (today's
     // behavior); independent → each tab reports its OWN card's state.
@@ -1574,9 +1606,10 @@
       // the face tab (closed — the peeking tab's edge); independent → the
       // single OPEN card's right edge (its measured rest edge is off-stage,
       // so a closed card reads 0), or the plain 16px clearance when both
-      // cards are closed — the compact tabs sit in the canvas's top-left
-      // corner (they're always-visible affordances), and reserving their
-      // full column-2 edge would crush the canvas at narrow widths.
+      // cards are closed — the attached tab group sits at the stage's left
+      // edge (the cards are fully clipped off-stage; the tabs peek in from
+      // the edge), so reserving their column edge would just add a dead
+      // band at narrow widths.
       if (drawerMode === 'independent' && independentOpen === 'none') {
         leftBand = CLEARANCE;
       } else {
@@ -1678,15 +1711,26 @@
       const effBottom = logRightDocked ? stageH - CLEARANCE
         : (logWrapEl.getBoundingClientRect().top - sr.top) - CLEARANCE;
       controlCard.style.setProperty('--ind-control-top', (effBottom - controlH - panelTop) + 'px');
-      // Tab stack: the compact control tab sits directly below the compact
-      // face tab (4px row gap) in the top-left — absolute inside the drawer
-      // (the grid row 2 would start at the face card's bottom instead). x =
-      // face card width + column gap (same column-2 edge as the face tab);
-      // y = face tab height + row gap. Both are transform-invariant.
+      // Attached tab group (see the CSS above): both tabs in ONE column at
+      // the face card's right edge + the column gap (--ind-tab-left, set on
+      // the drawer — inherited by both tabs, so they always share one x),
+      // spanning the face card's top to the control card's bottom — the
+      // same span the coupled unit occupies. The span comes from the cards'
+      // WRAPPER-relative layout (transform-invariant: the per-card slides
+      // are pure translateX) — face card top = wrapper top (grid row 1),
+      // control card top = --ind-control-top (layout, not current rect). Gap
+      // between the tabs = the 4px row gap; each tab's height =
+      // (span − gap)/2, so the pair is overlap-proof at any height.
+      // (stage x = wrapper left-2 (8px) + face card rest width + colGap).
       const rowGapV = parseFloat(getComputedStyle(controlDrawer).rowGap) || 4;
       const colGapV = parseFloat(getComputedStyle(controlDrawer).columnGap) || 6;
-      controlTab.style.setProperty('--ind-tab-left', (faceCard.getBoundingClientRect().width + colGapV) + 'px');
-      controlTab.style.setProperty('--ind-tab-top', (faceTab.getBoundingClientRect().height + rowGapV) + 'px');
+      const span = effBottom - panelTop; // face card top → control card bottom, wrapper-relative
+      const tabH = (span - rowGapV) / 2;
+      controlDrawer.style.setProperty('--ind-tab-left', (faceCard.getBoundingClientRect().width + colGapV) + 'px');
+      faceTab.style.setProperty('--ind-tab-top', '0px');
+      faceTab.style.setProperty('--ind-tab-height', tabH + 'px');
+      controlTab.style.setProperty('--ind-tab-top', (tabH + rowGapV) + 'px');
+      controlTab.style.setProperty('--ind-tab-height', tabH + 'px');
     }
     let bottomBand;
     if (logRightDocked) {

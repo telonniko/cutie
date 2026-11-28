@@ -16,9 +16,11 @@
  *   Independent mode: the cards slide OFF THE STAGE'S LEFT EDGE
  *   INDIVIDUALLY and EXCLUSIVELY (at most one open: 'none'|'face'|'control'),
  *   the control card is bottom-anchored (stage bottom − 16, or the
- *   bottom-docked log top − 16), and the tabs are compact (auto height,
- *   horizontal text), stacked vertically top-left with the stack top at the
- *   face card's top.
+ *   bottom-docked log top − 16), and the tabs form an ATTACHED VERTICAL
+ *   GROUP: one shared column at the face card's right edge + the 6px
+ *   column gap (same x for both), spanning the face card's top to the
+ *   control card's bottom (the coupled unit's span), 4px gap between
+ *   them, vertical text, equal heights = (span − 4)/2.
  *
  *   Scenarios:
  *   A) Mode classification at the key device sizes (the owner's expected
@@ -38,10 +40,13 @@
  *      closed card is fully off the stage's left edge.
  *   C) Control card bottom-anchoring: 316 (right-docked log) → stage bottom
  *      − 16; 699 (bottom-docked log, empty) → log top − 16.
- *   D) Compact tabs (316): the face tab's height is label + padding (NOT
- *      stretched to the 286px face card), the control tab stacks below it
- *      with the 4px row gap, and the stack top aligns with the face
- *      card's top (top-left).
+ *   D) Tabs ride their cards (316 & 330 landscape): CLOSED — both tabs
+ *      peek at the stage left edge, sharing x = 6 (closed card right 0 +
+ *      6); OPEN face — the face tab hugs its card's right edge + 6 (x 194)
+ *      while the control tab stays at x 6 (its card closed). Vertical
+ *      writing-mode, the pair spans the face card's top to the control
+ *      card's bottom with the 4px gap between them and equal heights
+ *      (span−4)/2 — overlap-proof, both within the stage.
  *   E) Mode transitions: coupled→independent with the unit open (resize
  *      795→316) closes BOTH (clean state); independent→coupled with one
  *      card open (resize 316→900) opens the unit (both); stale-state round
@@ -296,25 +301,85 @@ const CLASSIFY = [
     await page2.close();
   }
 
-  // ---------------- D) Compact tabs, stacked top-left ---------------------
+  // ---------------- D) Tabs ride their cards (peek at x 6 closed, hug the
+  //                    card's right edge open; vertical, no overlap) ------
   {
+    const tabStyles = page => page.evaluate(() => [
+      getComputedStyle(document.getElementById('face-drawer-tab')).writingMode,
+      getComputedStyle(document.getElementById('control-drawer-tab')).writingMode,
+    ]);
+
+    // 728x316 banner hidden: span = 316 − 16 − 16 = 284 → each tab 140.
     const page = await newPage(browser, 728, 316);
-    const tag = '[D 728x316 compact tabs] ';
+    const tag = '[D 728x316 riding tabs] ';
     await page.keyboard.press('x');
     await page.waitForTimeout(700);
-    const m = await measure(page);
-    check(tag + 'face tab compact (label + padding, not stretched to the 286px card)',
-      m.faceTab.h >= 20 && m.faceTab.h < 100, `faceTab.h=${m.faceTab.h.toFixed(1)} faceCard.h=${m.faceCard.h.toFixed(1)}`);
-    check(tag + 'control tab stacks below the face tab with the 4px row gap',
-      near(m.controlTab.top, m.faceTab.bottom + 4),
-      `controlTab.top=${m.controlTab.top.toFixed(1)} faceTab.bottom+4=${(m.faceTab.bottom + 4).toFixed(1)}`);
-    check(tag + 'stack top aligned with the face card top (top-left)',
-      near(m.faceTab.top, m.faceCard.top, 2) && m.faceTab.top >= 0,
-      `faceTab.top=${m.faceTab.top.toFixed(1)} faceCard.top=${m.faceCard.top.toFixed(1)}`);
-    check(tag + 'tabs in the top-LEFT region of the stage (tab column at the card edge)',
-      m.faceTab.right / m.stageW <= 0.45,
-      `faceTab.right=${m.faceTab.right.toFixed(1)} stageW=${m.stageW.toFixed(0)} (ratio ${(m.faceTab.right / m.stageW).toFixed(2)})`);
+    let m = await measure(page);
+    const span = m.controlCard.bottom - m.faceCard.top;
+    check(tag + 'closed: both tabs peek at the stage left edge, aligned at x = 6',
+      near(m.faceTab.left, 6, 1) && near(m.controlTab.left, 6, 1),
+      `faceTab.left=${m.faceTab.left.toFixed(1)} controlTab.left=${m.controlTab.left.toFixed(1)}`);
+    check(tag + 'vertical writing-mode on both tabs (matches the coupled tabs)',
+      (await tabStyles(page)).every(wm => wm === 'vertical-rl'),
+      `writingMode=${(await tabStyles(page)).join(',')}`);
+    check(tag + 'group spans face card top to control card bottom (span 284)',
+      near(m.faceTab.top, m.faceCard.top) && near(m.controlTab.bottom, m.controlCard.bottom) && near(span, 284),
+      `faceTab.top=${m.faceTab.top} faceCard.top=${m.faceCard.top} controlTab.bottom=${m.controlTab.bottom} controlCard.bottom=${m.controlCard.bottom} span=${span.toFixed(1)}`);
+    check(tag + 'each tab height = (span − 4)/2 = 140',
+      near(m.faceTab.h, 140) && near(m.controlTab.h, 140),
+      `faceTab.h=${m.faceTab.h.toFixed(1)} controlTab.h=${m.controlTab.h.toFixed(1)}`);
+    check(tag + '4px gap between the tabs (no overlap)',
+      near(m.controlTab.top, m.faceTab.bottom + 4) && m.controlTab.top > m.faceTab.bottom,
+      `controlTab.top=${m.controlTab.top} faceTab.bottom+4=${(m.faceTab.bottom + 4).toFixed(1)}`);
+    check(tag + 'both tabs fully within the stage',
+      m.faceTab.top >= -1 && m.controlTab.bottom <= m.stageH + 1,
+      `faceTab.top=${m.faceTab.top} controlTab.bottom=${m.controlTab.bottom} stageH=${m.stageH.toFixed(0)}`);
+
+    // Open the face card: its tab slides with the card to the card's right
+    // edge + 6; the control tab stays put (its card is closed).
+    await page.keyboard.press('t');
+    await page.waitForTimeout(450);
+    m = await measure(page);
+    check(tag + 'open face: face tab hugs its card right edge + 6 (x 194)',
+      m.independentOpen === 'face' && near(m.faceTab.left, m.faceCard.right + 6, 1) && near(m.faceTab.left, 194, 1),
+      `faceTab.left=${m.faceTab.left.toFixed(1)} faceCard.right+6=${(m.faceCard.right + 6).toFixed(1)}`);
+    check(tag + 'open face: control tab still peeking at x 6 (its card closed)',
+      near(m.controlTab.left, 6, 1),
+      `controlTab.left=${m.controlTab.left.toFixed(1)}`);
+    check(tag + 'open face: 4px gap between the tabs (no overlap)',
+      near(m.controlTab.top, m.faceTab.bottom + 4) && m.controlTab.top > m.faceTab.bottom,
+      `controlTab.top=${m.controlTab.top} faceTab.bottom+4=${(m.faceTab.bottom + 4).toFixed(1)}`);
     await page.close();
+
+    // 832x330 banner hidden: span = 330 − 16 − 16 = 298 → each tab 147.
+    const page2 = await newPage(browser, 832, 330);
+    const tag2 = '[D 832x330 riding tabs] ';
+    await page2.keyboard.press('x');
+    await page2.waitForTimeout(700);
+    let m2 = await measure(page2);
+    const span2 = m2.controlCard.bottom - m2.faceCard.top;
+    check(tag2 + 'closed: both tabs peek at the stage left edge, aligned at x = 6',
+      near(m2.faceTab.left, 6, 1) && near(m2.controlTab.left, 6, 1),
+      `faceTab.left=${m2.faceTab.left.toFixed(1)} controlTab.left=${m2.controlTab.left.toFixed(1)}`);
+    check(tag2 + 'group spans face card top to control card bottom (span 298)',
+      near(m2.faceTab.top, m2.faceCard.top) && near(m2.controlTab.bottom, m2.controlCard.bottom) && near(span2, 298),
+      `span=${span2.toFixed(1)}`);
+    check(tag2 + 'each tab height = (span − 4)/2 = 147',
+      near(m2.faceTab.h, 147) && near(m2.controlTab.h, 147),
+      `faceTab.h=${m2.faceTab.h.toFixed(1)} controlTab.h=${m2.controlTab.h.toFixed(1)}`);
+    check(tag2 + '4px gap between the tabs (no overlap)',
+      near(m2.controlTab.top, m2.faceTab.bottom + 4) && m2.controlTab.top > m2.faceTab.bottom,
+      `controlTab.top=${m2.controlTab.top} faceTab.bottom+4=${(m2.faceTab.bottom + 4).toFixed(1)}`);
+    await page2.keyboard.press('t');
+    await page2.waitForTimeout(450);
+    m2 = await measure(page2);
+    check(tag2 + 'open face: face tab hugs its card right edge + 6 (x 194)',
+      m2.independentOpen === 'face' && near(m2.faceTab.left, m2.faceCard.right + 6, 1) && near(m2.faceTab.left, 194, 1),
+      `faceTab.left=${m2.faceTab.left.toFixed(1)} faceCard.right+6=${(m2.faceCard.right + 6).toFixed(1)}`);
+    check(tag2 + 'open face: control tab still peeking at x 6 (its card closed)',
+      near(m2.controlTab.left, 6, 1),
+      `controlTab.left=${m2.controlTab.left.toFixed(1)}`);
+    await page2.close();
   }
 
   // ---------------- E) Mode transitions -----------------------------------
