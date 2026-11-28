@@ -261,7 +261,7 @@ This app is expected to work on the following devices, in both orientations.
 
 **iPhone SE**
 - landscape: w=728px, h=316px
-- portrait:  w=290px, h=699px
+- portrait:  w=390px, h=699px
 
 **iPhone Pro Max**
 - landscape: w=832px, h=330px
