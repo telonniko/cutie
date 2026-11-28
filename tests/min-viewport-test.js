@@ -2,11 +2,11 @@
  * tests/min-viewport-test.js — the minimum-viewport guard:
  *
  *   When the VIEWPORT (window.innerWidth/innerHeight) is below MIN_STAGE_W /
- *   MIN_STAGE_H (374 / 374 — placeholder values, see the constants in
+ *   MIN_STAGE_H (390 / 316 — device-derived values, see the constants in
  *   index.html) in EITHER dimension, a full-screen message (a SIBLING of
  *   #stage, so it shows while the stage is hidden) covers the app:
  *     line 1: "Screen is too small for this app"
- *     line 2: "Minimum requirement: w=374px, h=374px"
+ *     line 2: "Minimum requirement: w=390px, h=316px"
  *   and #stage is hidden with `visibility: hidden` (NOT display:none —
  *   getBoundingClientRect must keep working so the per-frame layout code
  *   stays harmless, and the app reappears instantly on grow-back).
@@ -20,12 +20,12 @@
  *
  *   Viewports (stage = min(100vw,1366) x min(100dvh,1276), so below the
  *   caps the stage equals the viewport):
- *     - 373x400 (width below)   -> message visible, stage hidden
- *     - 400x373 (height below)  -> message visible, stage hidden
+ *     - 389x400 (width below)   -> message visible, stage hidden
+ *     - 400x315 (height below)  -> message visible, stage hidden
  *     - 300x300 (both below)    -> message visible, stage hidden
- *     - 374x374 (boundary)      -> app visible, message hidden
+ *     - 390x316 (boundary)      -> app visible, message hidden
  *     - 400x400 (above)         -> app visible, message hidden
- *     - bidirectional resize: 374x374 -> 300x300 (message) -> 400x400
+ *     - bidirectional resize: 390x316 -> 300x300 (message) -> 400x400
  *       (app back, layout intact, cube still rendered)
  *
  * Needs: Node, Playwright + Chromium.  Run: `node tests/min-viewport-test.js`
@@ -49,13 +49,13 @@ const TOL = 2; // px tolerance for placement assertions
 const near = (a, b, tol = TOL) => Math.abs(a - b) <= tol;
 
 const LINE1 = 'Screen is too small for this app';
-const LINE2 = 'Minimum requirement: w=374px, h=374px';
+const LINE2 = 'Minimum requirement: w=390px, h=316px';
 
 const scenarios = [
-  { w: 373, h: 400, guard: true,  desc: 'width below (373x400)' },
-  { w: 400, h: 373, guard: true,  desc: 'height below (400x373)' },
+  { w: 389, h: 400, guard: true,  desc: 'width below (389x400)' },
+  { w: 400, h: 315, guard: true,  desc: 'height below (400x315)' },
   { w: 300, h: 300, guard: true,  desc: 'both below (300x300)' },
-  { w: 374, h: 374, guard: false, desc: 'boundary (374x374)' },
+  { w: 390, h: 316, guard: false, desc: 'boundary (390x316)' },
   { w: 400, h: 400, guard: false, desc: 'above (400x400)' },
 ];
 
@@ -128,19 +128,19 @@ function measure(page) {
     await page.close();
   }
 
-  // --- Bidirectional resize: 374x374 (app) -> 300x300 (message) -> 400x400
+  // --- Bidirectional resize: 390x316 (app) -> 300x300 (message) -> 400x400
   //   (app back). Crossing either way toggles immediately; on grow-back the
   //   layout is intact and the cube is still rendered (the rAF loop never
   //   stopped and the stage rect never changed).
   {
-    const page = await browser.newPage({ viewport: { width: 374, height: 374 } });
+    const page = await browser.newPage({ viewport: { width: 390, height: 316 } });
     await page.goto('file://' + path.join(ROOT, 'index.html'), { waitUntil: 'load' });
     await page.waitForFunction(() => window.__RUBIKS__ && window.__RUBIKS__.ready === true, { timeout: 120000 });
     await page.waitForTimeout(300);
-    const tag = '[bidirectional resize 374x374 -> 300x300 -> 400x400] ';
+    const tag = '[bidirectional resize 390x316 -> 300x300 -> 400x400] ';
 
     let m = await measure(page);
-    check(tag + 'starts visible at 374x374', !m.msgShown && m.stageVisibility === 'visible',
+    check(tag + 'starts visible at 390x316', !m.msgShown && m.stageVisibility === 'visible',
       `shown=${m.msgShown} visibility=${m.stageVisibility}`);
     const before = m; // capture the whole measurement (bands + cube box)
 
