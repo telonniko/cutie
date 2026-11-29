@@ -61,23 +61,42 @@ const stateFor = (wrap, f) => (page) =>
   const check = (name, cond, info) => { results.push((cond ? 'PASS' : 'FAIL') + '  ' + name + '  ' + info); };
   const allLabels = (wrap) => page.evaluate(
     (w) => Array.from(document.querySelectorAll('#' + w + ' button')).map(b => b.textContent).join(' '), wrap);
-  // The drawer's open/closed state, read from the tab's aria-expanded attribute.
+  // The drawer unit's open/closed state, read from each tab's aria-expanded
+  // attribute (the TEMPORARY tie: both tabs always agree).
   const drawerOpen = () => page.evaluate(
     () => document.getElementById('control-drawer-tab').getAttribute('aria-expanded'));
+  const faceOpen = () => page.evaluate(
+    () => document.getElementById('face-drawer-tab').getAttribute('aria-expanded'));
 
-  // ---- 1) The drawer toggles via the tab (a real click/tap). ---------------
+  // ---- 1) The drawer toggles via its tabs (a real click/tap). --------------
   //    Runs first: if the toggle is broken, the button tests below are moot.
-  //    On this wide (1440px) viewport the control drawer STARTS OPEN (the screen
-  //    fits the drawer + the cube), so tap the tab to slide it back, then tap
-  //    again to slide it out. We leave it OPEN for the button-interaction tests,
-  //    because the buttons sit off-screen while the drawer is closed.
+  //    On this wide (1440px) viewport the drawer unit STARTS OPEN (the screen
+  //    fits the drawer + the cube), so tap a tab to slide it back, then tap
+  //    again to slide it out. We leave it OPEN for the button-interaction
+  //    tests, because the buttons sit off-screen while the drawer is closed.
+  //    TEMPORARY tie: each card's own tab toggles the WHOLE coupled unit,
+  //    so both tabs are exercised here (control tab, then face tab).
   check('drawer starts open (wide viewport)', await drawerOpen() === 'true', await drawerOpen());
   await page.click('#control-drawer-tab');
   await page.waitForTimeout(400);                 // let the .3s slide settle
-  check('tab click closes drawer', await drawerOpen() === 'false', await drawerOpen());
+  check('tab click closes drawer (tied: face tab agrees)',
+    await drawerOpen() === 'false' && await faceOpen() === 'false',
+    `control=${await drawerOpen()} face=${await faceOpen()}`);
   await page.click('#control-drawer-tab');
   await page.waitForTimeout(400);
-  check('tab click re-opens drawer', await drawerOpen() === 'true', await drawerOpen());
+  check('tab click re-opens drawer (tied: both tabs agree)',
+    await drawerOpen() === 'true' && await faceOpen() === 'true',
+    `control=${await drawerOpen()} face=${await faceOpen()}`);
+  await page.click('#face-drawer-tab');
+  await page.waitForTimeout(400);
+  check('face tab click closes drawer (tied: control tab agrees)',
+    await drawerOpen() === 'false' && await faceOpen() === 'false',
+    `control=${await drawerOpen()} face=${await faceOpen()}`);
+  await page.click('#face-drawer-tab');
+  await page.waitForTimeout(400);
+  check('face tab click re-opens drawer (tied: both tabs agree)',
+    await drawerOpen() === 'true' && await faceOpen() === 'true',
+    `control=${await drawerOpen()} face=${await faceOpen()}`);
 
   // ---- 2) Plain press: U depressed, label stays 'U', restores on release. ---
   let p = await center('face-buttons', 'U');

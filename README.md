@@ -12,13 +12,14 @@ Everything runs locally: no backend, no build step. Just open `index.html`.
 
 ## Screenshots
 
-A full solve in three frames — solved → scrambled → solved-again:
+The app on an iPhone Pro Max — portrait (440×795) and landscape (832×330):
 
-| Solved | Scrambled | Solved again |
-|:--:|:--:|:--:|
-| ![Solved](docs/screenshots/solved.png) | ![Scrambled](docs/screenshots/scrambled.png) | ![Solved after solving](docs/screenshots/solved-after.png) |
+| Portrait (440×795) | Landscape (832×330) |
+|:--:|:--:|
+| ![Portrait — initial load](docs/screenshots/pro-portrait-1.png) | ![Landscape — initial load](docs/screenshots/pro-landscape-1.png) |
 
-Open the [gallery](docs/screenshots/index.html) for larger, captioned versions.
+Open the [gallery](docs/screenshots/index.html) for all seven captioned
+shots, including the drawer-open layouts and mid-scramble frames.
 
 ---
 
@@ -58,17 +59,23 @@ The interface is a dark, glassy overlay floating over the 3D viewport.
 Everything — the canvas, the top banner, the Move Log, the control drawer, the
 toast — lives inside a single **stage** box that is **horizontally centered and
 anchored to the top of the window** (flush with the top edge), capped at
-**1276px wide × min(100dvh, 1366px) tall** — the height cap uses the
+**1366px wide × min(100dvh, 1276px) tall** — the height cap uses the
 *dynamic* viewport height (`100dvh`), so on mobile the stage tracks the
 visible area as browser toolbars collapse and expand. When the window is
 smaller than the caps the stage fills it and nothing changes; on a larger
 window the leftover space
 becomes a **letterbox margin** on the sides (and at the **bottom**, when the
-viewport is taller than 1366px). The page background is the same slate-900 as
+viewport is taller than 1276px). The page background is the same slate-900 as
 the 3D scene, so the margin blends in seamlessly and the app simply looks a
 little smaller — nothing moves or re-wraps. The chrome size caps are
 stage-relative (Move Log ≤ 45% and control panel ≤ 95% of the *stage* height,
 not the viewport's), so they scale with the stage.
+
+Below a **390×316** window — the smallest supported device — the stage is
+hidden and a short message takes its place; growing the window back restores
+the app. And on short stages (under **636px** tall, e.g. a phone in
+landscape) the top banner **slides out of view on the first interaction** —
+a key press or a tap — to give the cube its space; it does not come back.
 
 ### 3D viewport (the stage's empty space)
 - **Drag** to orbit the camera around the cube.
@@ -107,11 +114,13 @@ toggle, no keyboard shortcut. By default it is **fixed at the bottom of the
 stage**: the wrapper spans the stage's bottom width minus a **4px gap at each
 edge** (`left-1` / `right-1`), and the glassy card **fills that width** —
 title row and moves alike — with the canvas/cube untouched. When the stage is
-**784px tall or shorter** (no lower bound — the rule is height-only,
+**660px tall or shorter** (no lower bound — the rule is height-only,
 width-independent) the same card **re-docks to the right edge** instead: a
 **headerless** card (title and count hidden in-band — only the move-buttons)
 with 16px clearances below the banner, at the right edge, and at the stage
-bottom. The buttons fill **columns top→bottom** (32px buttons, 2px gaps,
+bottom. While empty it shows a vertical **"No moves yet."** placeholder,
+centered in the card. The buttons fill **columns top→bottom** (32px buttons,
+2px gaps,
 31px row pitch), and the card **grows one column at a time** as moves
 accumulate — 1 column (58px) at 0 moves up to a 5-column cap (194px),
 **58/92/126/160/194px** for 1–5 columns. While the moves fit in the 5 columns
@@ -119,7 +128,7 @@ there is **no scrollbar**; only below a ≈332px stage height does the log
 exceed the 5-column capacity and scroll internally (the width stays capped at
 194px). The canvas re-sizes around the live card width (16px + the card,
 re-measured as the columns grow), and the **cube re-centers in the remaining
-space**. Above 784px the bottom dock stands:
+space**. Above 660px the bottom dock stands:
 - **Header** — "Move Log" title plus a live **move-count** (e.g. `12 moves`).
 - **Move buttons** — the executed moves shown as a **row of move-buttons that
   wraps**, one per token (`R`, `U'`, `F2`, …), styled to match the face buttons.
@@ -140,36 +149,46 @@ space**. Above 784px the bottom dock stands:
   (The speed slider and the primary-action buttons live in the control
   drawer on the left — see below.)
 
-### Control panel (left edge) — a slide-out drawer
-The control panel — the face buttons, the animation-speed slider, and the five
-action buttons — lives in a panel that **hides behind a tab** on the left edge,
-so the cube's empty space stays clear. Its **open/closed state is
-width-based**: the drawer **starts open when the stage is wider than 750px**
-and starts **closed at 750px or narrower**, and a Scramble/Solve **auto-closes**
-an open drawer only when the stage is 750px or narrower at click time — on a
-wide stage the clicks simply leave it open. So the drawer starts **open** on a
-wide screen and **closed** on a narrow one (e.g. 360×780), where only its
-binder tab peeks in from the edge. Vertically, the panel is **centered**
-between the banner and the Move Log's top when the stage is taller than
-784px (bottom-docked log); at 784px or shorter (right-docked log) it is
-centered between the banner and the **stage's bottom** while the stage is at
-least 635px tall (the open panel fits), and pinned just below the banner
-below 635px (it may clip the stage's bottom). The tab is a vertical
-**"Control Panel"** handle (like a tab in a binder) that sits on the panel's
-**right** edge; it is always visible — when closed, the panel slides fully off
-the stage's left edge (clipped by the stage) and the tab stays peeking in from
-that edge — and the panel itself slides in from the left when opened:
+### Control panels (left edge) — a slide-out drawer with two panels
+The controls live in one drawer on the left edge holding **two panels** —
+the **face buttons** and the **control buttons** (slider + actions) — so
+the cube's empty space stays clear. To the right of the drawer, a fixed gap
+and **two vertical tabs**: **"Face (T)urn"** and **"(C)ontrol"**, always both
+present, riding the drawer as it slides. The drawer's layout is decided by a
+live space check: when the space between the banner (or the stage top,
+whichever is lower) and the Move Log's top (or the stage bottom, if the log
+right-docks) fits the full ~554px two-panel unit, it is **tall** — both
+panels show and either tab, or `T` or `C`, slides the unit out together.
+When that space is smaller (e.g. landscape phones), it is **short** — the
+drawer still opens as one unit, but only **one panel** shows at a time,
+centered in the space: `T` / the face tab shows the face buttons, `C` /
+the control tab shows the control buttons, pressing the same one again
+closes the drawer, and alternating swaps between the two (the visible
+panel's tab is subtly highlighted). A resize crossing the boundary keeps
+the drawer open — short→tall grows to both panels, tall→short shows the
+face panel. Its **open/closed state at startup is width-based**: the
+drawer **starts open when the stage is wider than 750px in tall layout**
+and starts **closed otherwise**, and a Scramble/Solve **auto-closes**
+an open drawer only when the stage is 750px or narrower at click time.
+The tabs are always visible — when closed, the drawer slides fully off
+the stage's left edge (clipped by the stage) and the tabs stay peeking in
+from that edge — and everything slides in from the left when opened:
 
-- **Tap the tab** to slide the panel out and reveal the controls; **tap it again**
-  to slide it back. The toggle is a `click` on a real `<button>`, so it works
-  with a tap on iPad with no keyboard.
-- **`C`** toggles the same drawer from the keyboard. (Tab is not used: it
-  drives browser focus navigation, and the primary action buttons are focusable.)
+- **Tap a tab** to slide the drawer out; **tap it again** to slide it back.
+The toggle is a `click` on a real `<button>`, so it works with a tap on iPad
+with no keyboard.
+- **`T`** drives the face panel and **`C`** the control panel from the
+keyboard (in tall layout both keys toggle the whole unit; neither responds
+to key repeat). (Tab is not used: it drives browser focus navigation, and
+the primary action buttons are focusable.)
 
-When open, the panel is one tall card that stacks, top to bottom: the three
-vertical columns of face buttons (each column labelled **CW** / **CCW** /
-**Half** above its buttons), the animation-speed slider, and the five
-primary-action buttons in an inner bordered sub-panel. Each face button is
+When open in tall layout, the drawer is one unit that stacks, top to bottom,
+two panels: the **face panel** — three vertical columns of face buttons
+(each column labelled **CW** / **CCW** / **Half** above its buttons) — and
+the **control panel** — the animation-speed slider and the five
+primary-action buttons in an inner bordered sub-panel. In short layout the
+same two panels take turns, one at a time, centered in the space. Each face
+button is
 **one fixed move**, so a tap always does exactly one thing with no modifier —
 this matters on touch devices (e.g. iPad) that have no Shift key. Each button
 turns its layer on the live cube the moment it is **released**:
@@ -181,7 +200,7 @@ turns its layer on the live cube the moment it is **released**:
 Labels are fixed (a 180° has no direction, and the prime is its own button), so
 there is no modifier to watch and nothing to repaint.
 
-At the bottom of the panel, below the face columns, sit the slider and the
+Below the face columns, in the control panel, sit the slider and the
 action buttons:
 
 - **Animation speed** — a slider (0.3×–3×) that controls how fast every
@@ -223,10 +242,12 @@ half turn) still work as shortcuts.
 | `U` `D` `L` `R` `F` `B` | Turn that face clockwise |
 | `Shift` + `U D L R F B` | Turn that face counter-clockwise |
 | `Alt` + `U D L R F B` | Turn that face 180° (half turn) |
-| `C` | Toggle the control panel drawer open / closed |
+| `C` | Control panel: short layout shows/hides the control panel; tall layout toggles the drawer |
+| `T` | Face panel: short layout shows/hides the face panel; tall layout toggles the drawer |
 
-(`C` was previously the removed controls-drawer key — it is free again. `T` no
-longer toggles the drawer.)
+(In tall layout both keys toggle the whole drawer together; in short layout
+each key drives its own panel, and pressing the same key again closes the
+drawer. Neither responds to key repeat.)
 
 ---
 

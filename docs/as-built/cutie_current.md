@@ -34,16 +34,24 @@ client-side with no external backend, and every library is loaded from a CDN.
 ### Stage & empty-rectangle canvas
 - **The stage (`#stage`)** is the bounding box the ENTIRE app lives in:
   `position: fixed; inset: 0; margin: 0 auto` with
-  `width: min(100vw, 1276px)`, `height: min(100dvh, 1366px)`,
+  `width: min(100vw, 1366px)`, `height: min(100dvh, 1276px)`,
   `overflow: hidden`. The height uses **100dvh (dynamic viewport height)**
   rather than `100vh`, so on mobile the stage tracks the *visible* area as
   the browser's toolbars collapse/expand instead of being pushed off the
   bottom of the screen by them. It is **horizontally centered and
   TOP-anchored** — flush with the viewport top, so when the viewport is
-  taller than 1366px the letterbox margin appears
+  taller than 1276px the letterbox margin appears
   at the **bottom only** (and on the sides whenever the viewport is wider than
-  1276px). Below the caps the stage IS the viewport and behaviour is
-  unchanged. The body is `bg-slate-900` — the SAME color as the scene clear
+  1366px). Below the caps the stage IS the viewport and behaviour is
+  unchanged. Below the minimum — viewport under **390px wide or 316px tall**
+  (`MIN_STAGE_W` / `MIN_STAGE_H`, derived from the supported device list, see
+  `tests/README.md`) — the stage is hidden (`visibility: hidden`, so its rect
+  keeps measuring and the layout code stays harmless) and an opaque sibling
+  `#minvp-message` (`role="status"`) covers the screen with a two-line
+  "screen too small" message (its second line is overwritten at boot from the
+  two constants). `checkMinViewport()` toggles the guard **bidirectionally**
+  at boot and on every resize, so the app reappears instantly when the
+  viewport grows back. The body is `bg-slate-900` — the SAME color as the scene clear
   color (`0x0f172a`) — so the letterbox margins are seamless (no visible
   edge). All chrome is anchored **inside** the stage (`absolute`, never
   `fixed`), and the renderer, camera, and all projection math use the
@@ -52,9 +60,13 @@ client-side with no external backend, and every library is loaded from a CDN.
   stage: the stage minus three chrome bands, each carrying a **16px clearance**
   (the cube must never sit under a band), every piece computed from the real
   DOM/CSS at runtime:
-  - **TOP** — the banner's actual height (its rect, measured) + 16px.
-  - **LEFT** — closed drawer: the binder tab's right edge + 16px; open drawer:
-    the panel card's right edge + 16px.
+  - **TOP** — the banner's actual height (its rect, measured **live** — read
+    every layout pass and top 0-clamped, so the banner's auto-hide slide below
+    636px reserves negative space never; §5 *Banner auto-hide*) + 16px —
+    ≈68px with the banner in view, ≈16px with it slid out.
+  - **LEFT** — closed drawer: the face tab's right edge + 16px (61px at rest —
+    the closed peek is tab 6..45); open drawer: the face panel card's right
+    edge + 16px (204px at rest).
     - **RIGHT** — 0 by default; while the Move Log is right-docked (see the
     *right-docked Move Log band* below) it is 16px + the docked card's live
     measured width (58–194px, JS-set from the column count — the band is
@@ -82,41 +94,62 @@ client-side with no external backend, and every library is loaded from a CDN.
   would vanish for the whole slide), and tracking stops when the card settles
   (≤0.5px from the target for 2 frames, ~3s safety net), snapping to the
   exactly-measured band. **Opening is an instant reflow** (no tracking).
-- **Panel vertical placement**: `applyCanvasRect` sets the control
-  drawer's wrapper top at startup, on every resize, and on every band
-  re-measure — three branches, keyed on the log's dock (the old single
-  790px threshold is deleted): stage height **> 784px** (bottom-docked
-  log): the drawer unit (card + tab) is **vertically centered** between
-  the banner bottom and the Move Log top (equal gaps, clamped so the top
-  never enters the banner); stage height **784 or below** (right-docked
-  log) and **≥ `PANEL_FIT_MIN` (635)**: the right-docked log no longer
-  spans the stage bottom, so the unit is centered between the banner
-  bottom and the **stage bottom** (the panel fits: banner 52 + 16 + panel
-  551 + 16 ≤ stage; at exactly 635 centering and pinning agree, so the
-  branch switch is continuous); **below 635**: **top-pinned** at banner +
-  16px (it may overflow and clip the stage bottom — by explicit decision,
-  no guard). In every branch the **canvas rect never moves with the
-  panel** — its top stays at banner + 16px (the first-paint fallback
-  `top-[68px]` is exactly banner 52px + 16px).
+  The per-frame layout pass is also **stale-gated for the Move Log rebuild**: a
+  bottom-dock `renderMoves` re-run fires only when the split is actually stale
+  (no `.log-col` elements yet, or the `dockedSplitSig` signature changed) — an
+  unconditional rebuild on a slide frame would measure the live card edge
+  mid-slide (right + 16 = 16px) instead of the 61px closed blend band and dip
+  the cube's left edge for the whole slide.
+- **Panel vertical placement**: `applyCanvasRect` sets the drawer
+  container's top at startup, on every resize, and on every band re-measure —
+  branches keyed on the log's dock and the drawer's live TALL/SHORT layout
+  (`computeDrawerLayout()`, §5): TALL layout, stage height **> 660px**
+  (bottom-docked log): the unit (both cards + both tabs) is **vertically
+  centered** between the banner bottom and the Move Log top (equal gaps,
+  clamped so the top never enters the banner); TALL, stage height **660 or
+  below** (right-docked log — the unit fits alongside it) and **≥
+  `PANEL_FIT_MIN` (636, held at the device-fit value** — the exact 554px-unit
+  fit would be 638px, the 2px absorbed): the unit is centered between the
+  banner bottom and the **stage bottom** (the right-docked log no longer spans
+  the stage bottom, so the whole stage height is available; clamped ≥ banner +
+  16 — a no-op when the space is tall enough); stage height **below 636**
+  (TALL does not fit — the layout is SHORT): the container is **top-pinned** at
+  banner + 16px (it may overflow and clip the stage bottom — by explicit
+  decision, no guard); **SHORT layout**: the container spans the full
+  available area (its top IS the canvas top band — live `bannerBottom + 16`,
+  16px while the banner is auto-hidden) and the single visible panel is
+  **centered inside it** (`--face-top` / `--control-top` = (span − panel
+  height) / 2, set live by `computeDrawerLayout`; at the 316px minimum the
+  286px face panel's slack is −1px — it overflows 1px each side and is clipped
+  symmetrically, intentional; the hidden panel is parked at `top: 0`). In
+  every branch the **canvas rect never moves with the panel** — its top stays
+  at banner + 16px (the first-paint fallback `top-[68px]` is exactly banner
+  52px + 16px).
 - **Right-docked Move Log band**: in a height-only, width-independent band —
-  stage height **≤ `NARROW_LOG_FIT_MAX` (784, inclusive); there is NO lower
+  stage height **≤ `NARROW_LOG_FIT_MAX` (660, inclusive); there is NO lower
   bound** — `applyCanvasRect` re-docks the Move Log (the **SAME card**, via
   a `.log-right` class toggle — no duplicate element, so the move counter,
   empty hint and auto-scroll JS all keep working) from the stage's bottom
-  edge to its **RIGHT edge**. 784 rounds the live-measured bottom-dock fit
-  minimum 783.5 up to the whole px and makes the fit point itself
-  right-dock: 783.5 = 52 + 16 + 551 + 16 + 144.5 + 4 (banner 52px, the
-  top/bottom clearances, the 551px open Control Panel, the 144.5px 3-row
-  bottom-dock log card, and the wrapper's 4px bottom gap; 32×29px buttons,
-  2px gaps, 31px row pitch). Above 784 the bottom dock has room and stands;
-  at 784 and below the log re-docks — including below the old 635px lower
-  bound, which is deleted: the old degenerate "bottom-docked but the pinned
-  panel doesn't fit" case is resolved (the panel pins at banner + 16 and may
-  clip the stage bottom, by explicit decision).
+  edge to its **RIGHT edge**. 660 is a **device-fit threshold** chosen
+  against the supported device list (`tests/README.md`), not a measured fit
+  point: above 660 the bottom dock stands — including between 660 and the old
+  measured fit point (784.5), where the bottom dock is used even though the
+  centered panel + 3-row log get tighter than 16px, accepted and being
+  verified on real devices; at 660 and below the log re-docks — including
+  below `PANEL_FIT_MIN` (636), where the drawer falls to the SHORT layout and
+  top-pins the container at banner + 16 (it may clip the stage bottom — by
+  explicit decision).
   - **In-band geometry**: the card is **headerless** — the header row
     (title + count) is hidden in-band (`display: none`) but stays in the DOM
     as the single source of truth for the bottom dock, and `#move-log`
-    fills the whole card; the empty-state hint is hidden. Card top = banner
+    fills the whole card. At **0 moves** the empty-state hint shows ONLY its
+    short "No moves yet." span — **vertically** (`writing-mode: vertical-rl`),
+    **centered in the card**, `aria-hidden` as decorative and
+    `pointer-events: none` (all set live by `applyCanvasRect`, keyed on the
+    dock class); with **1+ moves** it is hidden (`.log-empty-gone`, toggled by
+    `renderMoves` — the single render path for record, cap refusal and clear)
+    and restored by any clear (Reset / Scramble / Solve). The bottom dock
+    keeps the full horizontal sentence, readable (no `aria-hidden`). Card top = banner
     bottom + 16px (set live by `applyCanvasRect`; **68px** at the default
     52px banner), card bottom = stage bottom − 16px, **16px from the
     stage's right edge**. The card is **no longer fixed-width**: its width
@@ -139,18 +172,23 @@ client-side with no external backend, and every library is loaded from a CDN.
     symmetric, no dead space.
   - **Column capacity & count**: `perCol = floor(#move-log clientHeight / 31)`
     measured live — the docked card is headerless, so `clientHeight =
-    stageH − 84` exactly (banner 52 + top 16 + bottom 16; the log's 4px
-    vertical padding sits INSIDE the client area, and the 1px ring is a
-    layout-neutral box-shadow, so neither subtracts) — 700 → 616 → 19;
-    636 → 552 → 17; 450 → 366 → 11; 400 → 316 → 10; 320 → 236 → 7.
+    stageH − 84` while the banner is in view (banner 52 + top 16 + bottom 16;
+    the log's 4px vertical padding sits INSIDE the client area, and the 1px
+    ring is a layout-neutral box-shadow, so neither subtracts) — 660 → 576 →
+    18; 636 → 552 → 17. **Below 636 the banner auto-hides** (§5 *Banner
+    auto-hide*), so `clientHeight = stageH − 40` (top 16 + bottom 16 + the
+    log's 8px padding): 450 → 410 → 13; 400 → 360 → 11.
     `cols = min(max(ceil(moves / perCol), 1), 5)`: **1 column at 0 moves**
     (58px), growing one column at a time as moves accumulate up to the
     **5-column cap** (194px).
   - **No scrollbar while it fits**: while the moves fit, `#move-log` is
     `overflow: hidden` — no scrollbar. The internal vertical scroll
     fallback (`.log-scroll`) engages only when `moves > 5 × perCol`, which
-    only happens below a stage height ≈ 332px (5 × floor((332 − 84)/31) =
-    5 × 8 = 40 ≥ 36; at 331 it drops to 5 × 7 = 35 < 36). Then the extra
+    only happens below a stage height ≈ 332px with the banner in view
+    (5 × floor((332 − 84)/31) = 5 × 8 = 40 ≥ 36; at 331 it drops to
+    5 × 7 = 35 < 36) or ≈ 288px with the banner auto-hidden (the same
+    boundary at clientH = stageH − 40) — below the 316px minimum-viewport
+    guard in practice, so today it is a defensive fallback. Then the extra
     moves grow the LAST column downward and `#move-log` scrolls vertically;
     the width stays at the 5-column cap. The 45%-of-stage `.log-cap` does
     **not** apply in-band (the card height is the top/bottom anchors).
@@ -170,27 +208,18 @@ client-side with no external backend, and every library is loaded from a CDN.
     live width land BEFORE the panel math (the bottom-dock centering branch
     measures the log's top, which the dock changes). This runs on startup,
     on every resize, and on every drawer-slide frame (`startBandTracking`),
-    so crossing the 784 edge re-docks/undocks with the existing snap — no
+    so crossing the 660 edge re-docks/undocks with the existing snap — no
     animation for the log dock.
-  - **Boundary safety**: 783.5 is an *exact* fit (banner + open panel + a
-    3-row log + the wrapper's 4px gap = the stage height), and ~1–2px of
-    platform metric drift (fonts/DPR) shifts the true fit point by the same
-    amount. The worst case just above the boundary is the 16px clearance
-    inside the reserved band (canvas bottom to card top) eroded by ~1–2px —
-    an actual canvas/card overlap would require >16px of drift, i.e. H <
-    767.5, which is inside the band, where the log is right-docked and
-    nothing sits at the bottom — so the constant is safe without any
-    extra slack.
   - **Scrollbar-platform trade-off**: the 1-column 58px card width is
     tight — on platforms that render a classic (non-overlay, non-`.scroll-
     thin`) 15px scrollbar in `#move-log`, the fixed 32px buttons keep their
     width with only ~1px of side clearance. Accepted trade-off: the buttons
     never stretch or wrap; the card's own internal scroll handles overflow,
     and the column-major flow simply adds columns.
-- **Stage-relative size caps**: `--stage-h: min(100dvh, 1366px)` replaces the
+- **Stage-relative size caps**: `--stage-h: min(100dvh, 1276px)` replaces the
   old viewport units — `.log-cap` (Move Log) = **45% of the stage height** and
   `.panel-cap` (control panel) = **95% of the stage height** (replaces the old
-  `max-h-[45vh]` / `max-h-[95vh]`; identical below the 1366px cap, scaled to
+  `max-h-[45vh]` / `max-h-[95vh]`; identical below the 1276px cap, scaled to
   the stage above it).
 
 ### Cubies
@@ -244,26 +273,45 @@ Standard **Singmaster notation**: `U D L R F B`, `'` (counter-clockwise),
 
 ## 4. User Interactions & Controls
 
-### Control panel (left edge) — a slide-out drawer
-The control panel — the face buttons, the animation-speed slider, and the five
-action buttons — lives in a **panel that hides behind a tab** on the left edge, so
-the cube's empty space stays clear. The tab is a vertical **"Control Panel"** handle (like a
-binder tab) on the panel's **right** edge; it is always visible, and the panel
-slides in from the left when opened:
+### Control panel (left edge) — the unified drawer
+The face buttons, the animation-speed slider, and the five action buttons live in
+a **single drawer** on the left edge, so the cube's empty space stays clear. The
+drawer is **one invisible container** (`#control-drawer`) holding **two fixed
+panels** — the **Face Turn panel** (286px: the three face-button columns, each
+labelled **CW** / **CCW** / **Half** above its buttons) on top and the
+**Control panel** (264px: the Animation-speed slider above the five
+**primary-action buttons** in an inner bordered sub-panel) below, with a 4px row
+gap (the unit is ~554px live) — and **two vertical binder tabs**, one on the
+right edge of each panel (**Face (T)urn** / **(C)ontrol**), always present in
+both layouts. Each tab is a real `<button>`, so a tap works on iPad with no
+keyboard. The whole unit slides in from the left on **one shared transform**, and
+**both tabs ride the slide** — they move with the unit (there is no per-card
+slide); they share one x (card column + a 6px column gap — a 6px peek at the
+closed rest, 194px at the open rest) and each fills half the container minus the
+4px gap (275px per tab in the tall layout). The container's shared grid column
+keeps both cards' widths equal — driven by the face columns.
 
-- **Tap the tab** to slide the panel out; **tap it again** to slide it back. The
-  toggle is a `click` on a real `<button>`, so it works with a tap on iPad with
-  no keyboard. **`C`** toggles the same drawer from the keyboard.
-- **Tab is not the shortcut**: it drives browser focus navigation and the primary
-  action buttons are focusable, so `C` is used instead.
+- **Tall layout** — the space between the top band and the bottom band fits the
+  ~554px unit (`computeDrawerLayout()`, §5): **both panels and both tabs are
+  shown**, and either tab (or `T` / `C`) toggles the whole unit — open/closed
+  like a single drawer; the two tabs' `aria-expanded` always agree.
+- **Short layout** — the space is too small for the unit: **one panel at a time,
+  vertically centered** in the container, whose height spans the whole available
+  area. `T` / the Face tab opens the face panel, `C` / the Control tab the
+  control panel; the same key or tab twice closes; the other key (or tab) swaps
+  the visible panel with a short crossfade (200ms, plus a ≤8px entrance slide
+  clamped to the container's headroom; `prefers-reduced-motion` → snap). Each
+  tab reports its own panel's state, and the hidden panel carries
+  `.panel-hidden` + `inert` (no hit area).
+- The layout mode is **decided live** — at startup, on every resize, and on every
+  band re-measure (including the banner's auto-hide slide and move add/clear
+  while the log is docked) — so a stage can flip tall ⇄ short mid-session (e.g.
+  moves grow the bottom-docked log and shrink the space). A flip is a snap (no
+  animation) and the state carries across: `open` → the face panel when falling
+  to short; `face` / `control` → `open` when rising to tall; `closed` stays
+  closed.
 
-When open, the panel is **one tall bordered card** that stacks (top to bottom)
-the three face-button columns (each column labelled **CW** / **CCW** / **Half**
-above its buttons), a divider, the **Animation-speed slider** (see
-below), another divider, and the five **primary-action buttons** (Scramble /
-Solve / ← Step / Step → / Reset) in an **inner bordered sub-panel**. The card's
-width stays driven by the face columns; the slider and the button sub-panel
-stretch to fill the same inner width. Each face button is **one fixed move**, so a
+Each face button is **one fixed move**, so a
 tap always does exactly one thing with no modifier — important on touch devices
 (e.g. iPad) that have no Shift key:
 
@@ -391,6 +439,26 @@ buttons don't flicker while a sequence animates (see the *Cursor model* note in
 - Status values: "Solved", "Scrambled", "Turning…", "Scrambling…",
   "Solving…", "Solved (best effort)", "Already solved".
 
+### Banner auto-hide (stage < 636px)
+- On stages **shorter than 636px** (`PANEL_FIT_MIN` — the same bound the
+  panel's pinning branch uses) the top banner **auto-hides on the first key
+  press or pointer interaction**, to free vertical space for the control
+  drawer — a one-shot, document-level **capture** listener (the same pattern
+  as the drag-hint dismiss: first event wins, propagation untouched,
+  listeners removed). "Hide" slides the banner OUT OF VIEW
+  (`translateY(-100%)`, ~0.3s ease; `prefers-reduced-motion` → snap) — it
+  **stays in the DOM**, so the status dot / status text / move-counter updates
+  keep running untouched. `applyCanvasRect` reads the banner's **live** rect
+  (top 0-clamped), so the canvas top band, the right-docked log top and the
+  (pinned-branch) panel top all follow the slide to the 16px gap from the
+  stage top (≈68px in view → ≈16px out), with a `requestAnimationFrame` track
+  loop settling on the slide's `transitionend`. On a resize back to 636px or
+  taller the banner slides back in and the hide is disarmed; re-entering the
+  band re-arms it, so the NEXT first interaction hides it again (one-shot per
+  episode; the hide decision is pure height). While the minimum-viewport
+  message is up the hide is disarmed — a keypress behind the opaque overlay
+  must not hide the banner underneath it.
+
 ### Move Log panel — always visible (bottom dock, or right dock)
 - **Not a drawer**: a panel **always visible** — no tab, no toggle, no keyboard
   shortcut, no startup decision. By default it is **fixed at the bottom of the
@@ -398,17 +466,21 @@ buttons don't flicker while a sequence animates (see the *Cursor model* note in
   edge** (`left-1` / `right-1`) and lets pointer events pass through everywhere
   except the card itself, which **fills that full width**; it sits in the
   stage's bottom band (the canvas ends 16px above the log's reserved height, so
-  the panel never covers the cube). When the stage is **784px tall or
+  the panel never covers the cube). When the stage is **660px tall or
   shorter** (no lower bound — see *Right-docked Move Log band* in §2 for the
   constant, the column-major geometry, and the boundary notes) the SAME card
   re-docks to the stage's **right edge**: top = banner bottom + 16px (68px at
-  the default banner), 16px from the right edge and from the stage bottom,
+  the default banner; 16px while the banner is auto-hidden), 16px from the
+  right edge and from the stage bottom,
   a **headerless** card (title + count hidden in-band, still in the DOM),
   58px wide at 0 moves and growing to 194px as its columns fill (34·cols + 24
   = 58/92/126/160/194px for 1–5 columns), a **column-major** flow of 32px
   move-buttons (2px gaps, 31px row pitch) with no scrollbar while the moves
   fit (internal scroll only past the 5-column capacity, below a ≈332px
-  stage), the 45% cap not applying in-band, and the empty-state hint hidden.
+  stage with the banner in view), the 45% cap not applying in-band, and — at
+  0 moves — the empty-state placeholder: only the short "No moves yet." span,
+  vertically, centered in the card (hidden at 1+ moves, restored by any clear;
+  §2 *Right-docked Move Log band*).
 - Glassy card (rounded, semi-transparent slate-900, backdrop blur, ring border)
   that **fills the wrapper's width** (title row and moves alike).
 - **Header**: "Move Log" title + a live **move-count** (e.g. `12 moves`).
@@ -434,35 +506,43 @@ buttons don't flicker while a sequence animates (see the *Cursor model* note in
   header count shows the total moves in the log.
 
 ### Control panel (left edge)
-- A **slide-out drawer** whose **open/closed state is width-based** (the old
-  overlap detection was deleted): `decideStartupControlDrawer()` opens the
-  drawer when the **stage is wider than 750px** and leaves it closed at 750px
-  or narrower, and `closeControlDrawerOnNarrow()` — wired into the Scramble/
+- **A single unified drawer** (one container, two panels — Face Turn and
+  Control — and two always-visible vertical binder tabs, one per panel; full
+  detail in §4 *Control panel (left edge) — the unified drawer*) whose
+  **startup state is width-based** (the old overlap detection was deleted):
+  `decideStartupControlDrawer()` opens the drawer when the **stage is wider
+  than 750px AND the live layout is TALL** (a short layout starts closed even
+  on a wide stage), and `closeControlDrawerOnNarrow()` — wired into the
+  Scramble/
   Solve click handlers — slides an open drawer away only when the stage is
   750px or narrower *at click time* (above 750px the clicks leave it open).
-  The boundary is exact: 750px → closed, 751px → open. Resizing the stage
-  does **not** re-evaluate the drawer's state — it only re-measures the canvas
-  band from the drawer's live position. While closed, the panel card is fully
-  off the stage's left edge (clipped by the stage's `overflow: hidden`) and
-  the vertical "Control Panel" binder tab — the card's rightmost child —
-  stays visible, peeking in from the stage's left edge. Tapping the tab (or
-  pressing `C`) slides the panel out; tapping again slides it back.
+  The width boundary is exact: 750px → closed, 751px → open. Resizing the stage
+  does **not** re-evaluate the drawer's open/closed state — it only re-measures
+  the canvas band from the drawer's live position (the TALL/SHORT *layout* does
+  re-evaluate on every pass — `computeDrawerLayout()`). While closed, both
+  panel cards sit fully off the stage's left edge (clipped by the stage's
+  `overflow: hidden`) and the two binder tabs stay visible, peeking in from
+  that edge (a 6px reveal). Tapping a tab (or pressing `T` / `C`) opens the
+  drawer — in the tall layout either toggles the whole unit; in the short
+  layout each opens its own panel (a second press of the same key/tab closes,
+  the other swaps with a short crossfade).
 - **Vertical placement** is set by `applyCanvasRect` (at startup, on every
-  resize, and on every band re-measure), in three branches keyed on the log's
-  dock (the old single 790px threshold is deleted): stage height **> 784px**
-  (bottom-docked log) → the drawer unit (card + tab) is **vertically
-  centered** between the banner bottom and the Move Log top (equal gaps,
-  clamped so the top never enters the banner); stage height **784 or below**
-  (right-docked log) and **≥ 635px** (`PANEL_FIT_MIN`) → the unit is centered
-  between the banner bottom and the **stage bottom** (the right-docked log
-  leaves the stage bottom clear, so the full height is available; at exactly
-  635 centering and pinning agree — the branch switch is continuous);
-  **below 635** → **top-pinned** at banner + 16px (may overflow/clip the
-  stage bottom — by decision, no guard). The first-paint fallback `top-[68px]`
-  is exactly banner 52px + 16px. The **canvas rect never moves with the
-  panel** — its top stays at banner + 16px in every branch. Accepted
-  trade-off: on a ≲320px-wide stage with a full 36-move log, the clamped
-  panel can slightly overlap the Move Log's top edge.
+  resize, and on every band re-measure), in branches keyed on the log's dock
+  and the drawer's live layout (the old single 790px threshold is deleted):
+  stage height **> 660px** (bottom-docked log, tall unit) → the unit is
+  **vertically centered** between the banner bottom and the Move Log top
+  (equal gaps, clamped so the top never enters the banner); **660 or below**
+  (right-docked log) and **≥ 636px** (`PANEL_FIT_MIN`, held at the device-fit
+  value) → the unit is centered between the banner bottom and the **stage
+  bottom** (the right-docked log leaves the stage bottom clear, so the full
+  height is available); **below 636** → the container is **top-pinned** at
+  banner + 16px (may overflow/clip the stage bottom — by decision, no guard);
+  and in the **short layout** the container spans the whole available area and
+  the single visible panel is **centered inside it** (the face panel's slack at
+  the 316px minimum is −1px — clipped symmetrically, intentional). The
+  first-paint fallback `top-[68px]` is exactly banner 52px + 16px. The
+  **canvas rect never moves with the panel** — its top stays at banner + 16px
+  in every branch.
 - Glassy panel: ONE tall bordered card stacking the three button columns
   (each labelled CW / CCW / Half above its buttons), the Animation-speed
   slider, and the five action buttons in an inner bordered sub-panel. No top
@@ -508,10 +588,12 @@ buttons don't flicker while a sequence animates (see the *Cursor model* note in
 | `U` `D` `L` `R` `F` `B` | Turn that face clockwise |
 | `Shift` + `U` `D` `L` `R` `F` `B` | Turn that face counter-clockwise |
 | `Alt` + `U` `D` `L` `R` `F` `B` | Turn that face 180° (half turn) |
-| `C` | Toggle the control panel drawer open / closed |
+| `C` | Toggle the control panel (tall layout: the whole drawer) |
+| `T` | Toggle the face turn panel (tall layout: the whole drawer) |
 
-(`C` was previously the removed controls-drawer key — it is free again. `T` no
-longer toggles the drawer.)
+(`T` was briefly retired with the removed independent face drawer; it is back
+as the face panel's key. Both ignore key repeat — a held key must not flap
+the drawer.)
 
 Face-turn keys are matched via `e.code` (physical key, e.g. `KeyU`), not
 `e.key` (composed character).  On macOS `Option+U` sets `e.key` to the
@@ -519,7 +601,8 @@ composed glyph (`µ` in Latin-1), so the check would miss; `e.code` is
 unaffected by modifiers or locale.  Any of `U D L R F B` turns that face
 (`Shift` for the counter-clockwise prime, `Alt`/`Option` for the 180° half
 turn — directionless, so it wins over `Shift` when both are held).  Input
-fields are ignored, and repeat events are ignored for face turns.
+fields are ignored, and repeat events are ignored for face turns and the
+`T`/`C` drawer keys.
 
 ---
 
@@ -528,8 +611,8 @@ fields are ignored, and repeat events are ignored for face turns.
 Test scripts write any scratch artifacts (e.g. `click-test.js`'s pressed-state
 screenshot) to the git-ignored project-root `tmp/` directory, creating it on
 demand. Nothing is written at the repo root — one-off verification screenshots
-live under `tmp/screenshots/`. The only tracked screenshots are the official
-harness's three outputs in `docs/screenshots/` (see below).
+live under `tmp/screenshots/`. The only tracked screenshots are the gallery
+images in `docs/screenshots/` (see §8).
 
 ### `window.__RUBIKS__` hook
 The app exposes a `window.__RUBIKS__` hook for headless testing and screenshot
@@ -553,6 +636,9 @@ applies moves, so the captures reflect what the app actually does. It provides:
   **bottom**: the reserved 3-row Move Log height, 0 while right-docked — both
   are band-aware)
 - `isSolved()` — checks if the cube is in solved state
+- `drawerState()` — returns the drawer's live layout and state
+  (`layout: 'tall'|'short'`, `state: 'open'|'closed'` in tall, `state:
+  'face'|'control'|'closed'` in short, plus `open`/`panel` conveniences)
 - `waitUntilIdle(maxMs?)` — resolves when animations have finished
 
 State changes in tests and the screenshot harness go through the real UI (clicking
@@ -575,60 +661,129 @@ moves and appending the solution. Run: `node tests/cursor-test.js`
 (`npm run verify:cursor`).
 
 ### `tests/drawers-test.js`
-Playwright tests for the slide-out **control drawer's width threshold** (18
-checks): the rule is a stage-width threshold — the 440×840 narrow viewport
-(the design target device) starts it **closed**, the 1440×900 wide one starts
-it **open**, and the exact boundary is pinned (750px wide → closed, 751px →
-open); the test opens the drawer if it started closed, clicks
-**Scramble**/**Solve**, and reads the tab's `aria-expanded` to confirm the
-drawer auto-hides when the stage is 750px or narrower and stays open above
-it. Run: `node tests/drawers-test.js` (`npm run test:drawer`).
+Playwright tests for the unified **drawer's width threshold** (41 checks):
+the rule is a stage-width threshold — the 440×840 narrow viewport (the design
+target device) starts the drawer **closed**, the 1440×900 wide one starts it
+**open**, the exact boundary is pinned (750px wide → closed, 751px →
+open), and the stage's width cap itself (1366×900) starts **open** — all
+asserted on **both** tabs' `aria-expanded` (in the tall layout the
+tabs always agree). The test toggles the unit via the tabs (alternating which
+tab closes and which opens, so each tab is exercised as a closer AND opener
+across scenarios), then clicks **Scramble**/**Solve** and reads both tabs'
+`aria-expanded` to confirm the drawer auto-hides when the stage is 750px or
+narrower and stays open above it. Run: `node tests/drawers-test.js`
+(`npm run test:drawer`).
+
+### `tests/drawer-mode-test.js`
+Playwright tests for the **unified drawer's TALL/SHORT layout** (116 checks,
+`npm run test:drawermode`): `computeDrawerLayout()` classifies the drawer live
+— effTop = live banner bottom (0-clamped) + 16; effBottom = the bottom-docked
+log card's top − 16, or stage bottom − 16 while right-docked (≤ 660); the
+~554px unit (286 + 4 + 264) fits when effBottom − effTop ≥ the live unit
+height. Scenarios: the **classification pinned at key device heights**
+(316 / 330 short — banner auto-hidden; 654 tall; 699 short with and without
+36 moves; 795 tall with and without 36 moves; 934 / 1043 / 1276 tall — the
+stage is capped at 1366×1276); **tall mode** — the CONTROL tab click AND the
+`c` key both open both panels as one unit, and close the same way (both tabs
+`aria-expanded=true`; open x = the cards' right edge + 6 = 194); **short mode**
+(728×316) — the state machine `closed` → `face`/`control` via keys AND tab
+clicks, exclusive panels, the same key/tab twice closes, the other key swaps
+with a ~200ms crossfade, per-panel `aria-expanded` + active-tab highlight,
+the hidden panel `.panel-hidden` + `inert`, and the canvas left band follows
+the open card's right edge (+16); **rapid key mashing / mid-slide re-toggle**
+(t-c-t-c ~25ms apart) settles to exactly the alternating rule's state with
+aria, hidden/inert, active tab, rest positions and band all consistent; **the
+tabs ride the slide** — both always present, shared x (peek 6 closed / 194
+open), vertical writing-mode, heights (containerH − 4)/2, 4px gap, within the
+stage; **short-mode centering** at 440×661 — bottom dock just above the band,
+layout short, container top-pinned at the top band (68) and the single panel
+centered inside it, clear of the log card; **layout transitions preserve the
+open state** — tall→short (795→316, unit open) collapses to `face`, short→tall
+(316→900, a panel open) expands to `open`, closed stays closed; **move-add
+layout flip** — 440×750 boots tall (empty log), 36 moves grow the bottom-
+docked log and flip it to short (panel clear of the log card); and
+**reduced-motion endpoint parity** (the slide still happens, the settled
+position is exact). Run: `node tests/drawer-mode-test.js`.
 
 ### `tests/panel-center-test.js`
-Playwright tests for the **control panel's vertical placement** (18 checks):
-stage height **> 784px** (bottom-docked log) → the drawer unit is
-**vertically centered** between the banner bottom and the Move Log top (equal
-gaps, no banner overlap) — at 1440×900 (stage height 900) and at 1440×1366
-(stage capped at 1276, the height-cap branch); the **784 boundary in both
-branches** — at 440×784 (right docked) the unit is centered between the
-banner bottom and the **stage bottom**, and at 440×785 (bottom docked) it is
-centered between the banner bottom and the Move Log top. In every branch the
-canvas rect's top stays at banner + 16px (the canvas never moves with the
-panel). The 1440-wide scenarios start the drawer open (width > 750px); the
-440-wide ones start it closed (only the top placement is asserted, which is
-transform-invariant). Run: `node tests/panel-center-test.js`.
+Playwright tests for the **drawer unit's vertical placement** (26 checks
+across 6 viewports): stage height **> 660px** (bottom-docked log) → the unit
+is **vertically centered** between the banner bottom and the Move Log top
+(equal gaps, no banner overlap) — at 1440×900 (stage 900) and at 1440×1366
+(stage capped at 1276 — the height-cap branch); **the 660 boundary in both
+branches** — at 440×660 (right docked) the unit is centered between the banner
+bottom and the **stage bottom**, and at 440×661 (bottom docked, just out of
+the band) the space is < 554px so the layout is **SHORT**: the container
+pins at the canvas top band and the single (face) panel centers inside it —
+the short-centering branch; **below 636** — at 440×635 the container is
+**top-pinned** at banner + 16px. In every branch the canvas rect's top stays
+at banner + 16px (the canvas never moves with the panel). The 1440-wide
+scenarios start the drawer open (width > 750px); the 440-wide ones start it
+closed (only the top placement is asserted, which is transform-invariant).
+Run: `node tests/panel-center-test.js`.
+
+### `tests/min-viewport-test.js`
+Playwright tests for the **390×316 minimum-viewport guard**
+(`checkMinViewport()`, bidirectional): at viewports at or below the minimum
+in either dimension the stage is hidden (`visibility: hidden`) and
+`#minvp-message` covers the screen with its two-line "screen too small"
+message (second line derived from the `MIN_STAGE_W` / `MIN_STAGE_H`
+constants); growing back above the minimum in both dimensions reappears the
+stage instantly — asserted at boot and across resize crossings both ways.
+Run: `node tests/min-viewport-test.js`.
+
+### `tests/banner-hide-test.js`
+Playwright tests for the **banner auto-hide below 636px** (`PANEL_FIT_MIN`):
+at 440×635 (one px below fit) the first interaction hides the banner (all
+three tops — canvas top band, right-docked log top, pinned panel top — track
+68 → 16), while at 440×636 (exactly at fit) and 440×637 interactions leave
+the banner in view (exact-boundary pair); a resize crossing 600 → 700 → 600
+slides the banner back in and re-arms the hide (the NEXT interaction hides it
+again); moves keep counting with the banner offscreen; and a keypress while
+the minimum-viewport guard is up (300×300) must NOT hide the banner behind the
+opaque overlay — after growing back the next interaction hides it (disarm /
+re-arm around the guard). Run: `node tests/banner-hide-test.js`.
 
 ### `tests/log-dock-test.js`
-Playwright tests for the **right-docked Move Log band** (142 checks): the
-`applyCanvasRect` rule (stage height **≤ 784px** — inclusive, no lower bound,
+Playwright tests for the **right-docked Move Log band** (188 checks): the
+`applyCanvasRect` rule (stage height **≤ 660px** — inclusive, no lower bound,
 height-only, width-independent) re-docks the Move Log to the stage's right
-edge in-band, and the existing bottom dock stands above 784. All placement is
+edge in-band, and the existing bottom dock stands above 660. All placement is
 asserted through real rects, stage-relative — the canvas wrap via
 `__RUBIKS__.canvasBands()`, the card, columns and buttons via
-`getBoundingClientRect()`. Scenarios: the **784/785 boundary** (784 → right
-dock; 785 → bottom dock with the header visible again) and the **low heights**
-(400 → right dock — the old degenerate case; 635 → right dock — no lower
-bound); a **wide 1440×700 stage** (the height-only rule — it re-docks on a
+`getBoundingClientRect()`. Scenarios: the **660/659/661 boundary** (660 →
+right dock at the inclusive edge; 659 → right dock just inside; 661 → bottom
+dock just out, header visible again; 699 → bottom dock — iPhone SE portrait
+is now out of the band) and the **low heights** (400 → right dock — no lower
+bound); a **wide 1440×654 stage** (the height-only rule — it re-docks on a
 wide stage too); the **column-growth scenarios** with a populated log (22
-moves @ 440×700 → perCol 19 → 2 columns, 92px card; 36 @ 440×636 → perCol 17
-→ 3 columns, 126px; 36 @ 440×450 → perCol 11 → 4 columns, 160px; 36 @
-440×400 → perCol 10 → 4 columns, 160px, no scroll since 36 ≤ 4×10; 36 @
-440×320 → perCol 7 → 5-column cap, 194px, `.log-scroll` engaged with the last
-button reachable via vertical scroll), each asserting top→bottom fill, 32px
-buttons, **12px symmetric edge padding** around the column row, no scroll
-while it fits, and canvas right = 16 + live card width with bottom
-reservation 0; a **700 → 640 width transition** with 36 moves (re-measures to
-3 columns / 126px, the explicit 3-column re-split, canvas re-centered);
-the **700 → 800 → 700 resize with 36 moves** (undock re-flattens the
-`.log-col` split back to wrapping rows, re-dock re-splits it — the
-regression test for stale splits); and the **panel placement** at 700 and 784
-(centered banner-bottom ↔ stage-bottom) and 600 (pinned at banner + 16,
-clipping the stage bottom — by decision). Run: `node tests/log-dock-test.js`
-(`npm run test:logdock`).
+moves @ 440×660 → perCol 18 → 2 columns, 92px; 36 @ 440×636 → perCol 17 →
+3 columns, 126px; below 636 the first move press also auto-hides the banner,
+so perCol is the banner-gone value — 36 @ 440×450 → perCol 13 → 3 columns,
+126px; 36 @ 440×400 → perCol 11 → 4 columns, 160px, no scroll since
+36 ≤ 4×11 = 44), each asserting top→bottom fill, 32px buttons, **12px
+symmetric edge padding** around the column row, no scroll while it fits, and
+canvas right = 16 + live card width with bottom reservation 0; a **660 → 640
+width transition** with 36 moves (re-measures to 3 columns / 126px, the
+explicit 3-column re-split, canvas re-centered); the **654 → 661 → 654 resize**
+(re-dock/undock crossing the 660 threshold); the **undock WITH moves**
+(440×654 + 36 moves (2 `.log-col` columns) → 800 (flat `.move-btn` bottom-
+dock rows, no stale columns) → 654 (the column split returns) — the
+regression test for stale splits); the **empty placeholder** (in-band at 0
+moves: the SAME `#log-empty` element shows ONLY its short "No moves yet." span,
+vertically, centered in the card, `aria-hidden` decorative; at 1+ moves it is
+hidden; the bottom dock keeps the full sentence, readable — no aria-hidden);
+and the **reset restores the placeholder** (440×654: 0 moves shown → 36 moves
+hidden → Reset via key `0` — `resetCube` → `resetMoves` → `renderMoves`, the
+single render path → shown + vertical + centered again; the 36-move cap path
+never touches the log, so clear is the only path that must restore it).
+Run: `node tests/log-dock-test.js` (`npm run test:logdock`).
 
 ### `tests/press-test.js`
 Keyboard-shortcut tests:
-- `C` toggles the control drawer open/closed (`T` no longer does anything).
+- `C` toggles the drawer open/closed, and `T` toggles it too — on the test's
+  wide 1440×900 viewport (tall layout) both keys drive the whole unit, so each
+  press flips both tabs' `aria-expanded` together.
 - `Alt`/`Option` + a face key performs a 180° half turn (two `Alt+U`
   return to solved; `Shift` remains the prime modifier).
 - Run: `node tests/press-test.js`.
@@ -641,8 +796,10 @@ Playwright tests for face-button mouse/click behavior:
 - Action: two half-turn clicks return to solved (2 × 180° = 360°).
 - Action: four single prime (counter-clockwise) clicks return to solved
   (4 × 90° counter = 360°).
-- At its 1440×900 viewport the control drawer **starts open** (its open position
-  clears the re-centered cube); clicking the tab toggles it (works on iPad with no keyboard).
+- At its 1440×900 viewport the drawer **starts open** (tall layout — its open
+  position clears the re-centered cube); in the tall layout each card's tab
+toggles the whole unit, so both tabs are exercised (control tab, then face
+tab) — a tab click toggles the drawer (works on iPad with no keyboard).
 - Run: `node tests/click-test.js`.
 
 ### `tests/step-buttons-test.js`
@@ -679,9 +836,13 @@ control drawer starts open there). Run: `node tests/move-limits-test.js`.
 
 ### `tools/render-screenshot.js`
 Headless screenshot harness (Playwright + ImageMagick) that captures three
-screenshots — `solved.png`, `scrambled.png`, `solved-after.png` — each with the
-**control drawer open** (left edge) plus the always-visible **Move Log
-panel** at the bottom. It drives the **real Scramble
+1440×900 shots — `solved.png`, `scrambled.png`, `solved-after.png` — each with
+the **drawer open** (left edge) plus the always-visible **Move Log panel** at
+the bottom. Its outputs are the harness's **historical captures** — the
+tracked gallery is now the seven iPhone Pro Max shots (§8, rebuilt in commit
+769adf2), rendered with this same headless pattern at the gallery's
+viewports. The tool itself is unchanged and still works: it drives the
+**real Scramble
 and Solve buttons** (so the shots reflect the current randomized scramble and
 solver), waiting for each animation to finish via `waitUntilIdle`. The harness:
 
@@ -699,17 +860,31 @@ Run: `node tools/render-screenshot.js` (`npm run screenshot`).
 
 ## 8. Screenshot Gallery
 
-A standalone gallery page (`docs/screenshots/index.html`) shows the four
-screenshots — `solved.png`, `scrambled.png`, `solved-after.png` (the 1440×900
-wide-viewport sequence; 900px stage height is out-of-band (> 784px), so the
-Move Log bottom-docks in all three) plus `narrow-tall.png` (440×700 —
-in-band, the headerless right-docked Move Log card with its columns filled,
-width grown past the 1-column minimum, the panel closed) — in a grid with a
-branded header, step badges, status dots, captions, hover effects, and a dark
-theme matching the app. The narrow-tall shot is rendered with the same headless
-pattern as `tools/render-screenshot.js` (GL frame composited over the DOM at
-the live canvas origin) at the band's viewport, with a scrambled cube and the
-populated log.
+A standalone gallery page (`docs/screenshots/index.html`) shows the **seven
+iPhone Pro Max screenshots** in a grid with a branded header, step badges,
+status dots, captions, hover effects, and a dark theme matching the app
+(rebuilt on the iPhone Pro Max dimensions, commit 769adf2):
+
+- **Portrait — 440×795** (`pro-portrait-1..3.png`): *Initial load* (drawer
+  closed — the two binder tabs peek in from the left edge, the Move Log
+  bottom-docked with its full horizontal "No moves yet…" text, banner
+  in view), *Drawer open — tall layout* (both panels as one unit, the cube
+  re-centered in the space to the right), and *Mid-scramble — move 10 in
+  flight* (the bottom-docked log showing the full 24-move sequence, the tenth
+  button highlighted amber).
+- **Landscape — 832×330** (`pro-landscape-1..4.png`): *Initial load —
+  right-docked log* (banner in view, drawer closed — short layout, the
+  right-docked card showing its vertical "No moves yet." placeholder),
+  *Drawer open — face panel (short)* (the face panel only, banner auto-hidden
+  after the first interaction, right-docked log still empty), *Drawer open —
+  control panel (short)* (the control panel only, cube re-centered to the
+  right), and *Mid-scramble — move 10 in flight* (the right-docked log filled
+  with four columns of move buttons, the tenth, D2, highlighted).
+
+Every shot is rendered with the same headless pattern as
+`tools/render-screenshot.js` (GL frame composited over the DOM at the live
+canvas origin), driving the real UI (drawer tabs, Scramble) so the captures
+reflect the app's current behavior.
 
 ---
 
@@ -718,11 +893,15 @@ populated log.
 The project-root `README.md` has: a title and description, a screenshot table
 + gallery link, how to run (double-click `index.html`), how to play (4 steps), a
 UI description (the capped, centered, top-anchored stage; the empty-rectangle
-canvas with the cube centered in the empty space; top banner; always-visible
-Move Log — bottom-docked by default, re-docked to the right edge at stage
-heights ≤ 784px (no lower bound); slide-out control drawer with its width-threshold
-open/closed state — open when the stage is wider than 750px, closed otherwise —
-and its height-dependent vertical placement), a
+canvas with the cube centered in the empty space; top banner — auto-hidden
+below 636px on the first interaction; always-visible Move Log — bottom-docked
+by default, re-docked to the right edge at stage
+heights ≤ 660px (no lower bound), with its in-band empty-state placeholder;
+the unified control drawer — one container, two panels, two always-visible
+tabs — with its width-threshold startup state (open when the stage is wider
+than 750px and the layout is tall), its live tall/short layout decision and
+height-dependent vertical placement (660/636 branches + short-layout
+centering), and the 390×316 minimum-viewport guard), a
 keyboard shortcuts table, a move-notation explanation, a **Move limit**
 section (the 36-move cap and its two refusal toasts), a
 how-it-works section, and a tech list (Three.js, cubejs, Tailwind, vanilla JS).
@@ -744,38 +923,51 @@ how-it-works section, and a tech list (Three.js, cubejs, Tailwind, vanilla JS).
   face *keys* keep `Shift` as the prime modifier and `Alt`/`Option` as the
   half-turn modifier for desktop keyboards.
 - **Stage & empty-rectangle canvas**: the whole app lives in the centered,
-  top-anchored `#stage` box capped at 1276×1366 (seamless slate-900 letterbox
+  top-anchored `#stage` box capped at 1366×1276 (seamless slate-900 letterbox
   on larger windows), and the WebGL canvas fills only the stage's empty
   rectangle (stage minus the banner / drawer / Move Log bands, each + 16px
   clearance; the bottom band is the Move Log's reserved 3-row height; while the
-  log is right-docked (stage height ≤ 784px), the right band is 16 + the card's
+  log is right-docked (stage height ≤ 660px), the right band is 16 + the card's
   live width (58–194px, growing with its columns) and the bottom band is 0) — so the
   cube, always centered in its canvas, is centered in the empty space at every
   viewport size. Closing the drawer re-sizes the canvas per frame (linear blend
   of the two rest-state left bands driven by the panel card's slide progress,
-  re-rendering after each resize to keep the buffer from flickering clear) so
+  re-rendering after each resize to keep the buffer from flickering clear; the
+  bottom-dock Move Log rebuild is stale-gated so a slide frame never dips the
+  band) so
   the cube slides left with the drawer; opening is an instant reflow. Full
   detail in §2 *Stage & empty-rectangle canvas*.
-- **Drawer + always-visible panel**: the layer buttons (left edge) hide behind a
-  vertical tab in a slide-out drawer — the horizontal slide lives on an inner
-  `.drawer-unit` transform so it never fights the outer element's top
-  placement (set live by the canvas-rect code: the unit centered between the
-  banner bottom and the Move Log top when the stage is taller than 784px,
-  centered between the banner bottom and the stage bottom at 635–784px,
-  else top-pinned at banner height + 16px), and the
-  toggle is a `click` on the tab (works on iPad, no keyboard)
-  or the `C` key. When closed, the panel card sits fully off the stage's left
-  edge (clipped by the stage's `overflow: hidden`), leaving the binder tab
-  peeking in from that edge. The Move Log is the opposite: an **always visible** panel
-(no drawer state at all) — bottom-docked by default, re-docked to the stage's right
-edge when the stage is 784px tall or shorter (see *Right-docked Move Log band*
-in §2).
+- **Unified drawer + always-visible panel**: the face buttons, the speed
+  slider and the action buttons live in ONE drawer (left edge) — one
+  container, two panels (Face Turn 286px / Control 264px, 4px gap, ~554px
+  unit) and two always-visible binder tabs that ride the single slide. The
+  horizontal slide lives on the container's transform so it never fights the
+  outer element's top placement (set live by the canvas-rect code: the unit
+  centered between the banner bottom and the Move Log top when the stage is
+  taller than 660px, centered between the banner bottom and the stage bottom
+  at 636–660px, top-pinned at banner + 16px below 636; in the SHORT layout the
+  container spans the available area and the single panel centers inside it).
+  `computeDrawerLayout()` decides TALL (both panels + both tabs; either tab or
+  `T`/`C` toggles the unit — both tabs' `aria-expanded` agree) vs SHORT (one
+  panel at a time; `T`/face-tab and `C`/control-tab exclusive, 200ms
+  crossfade swap, hidden panel `.panel-hidden` + `inert`) **LIVE** — startup,
+  resize, banner slide frames, move add/clear — so a stage can flip
+  mid-session (e.g. moves grow the bottom-docked log and shrink the space);
+  flips are snaps that carry the state across (`open` ⇄ `face`/`control`,
+  `closed` stays). Startup: open only when the stage is > 750px wide AND the
+  layout is tall; the Scramble/Solve click handlers close it at ≤ 750px at
+  click time. When closed, both cards sit fully off the stage's left edge
+  (clipped by the stage's `overflow: hidden`), leaving the two binder tabs
+  peeking in (6px). The Move Log is the opposite: an **always visible** panel
+  (no drawer state at all) — bottom-docked by default, re-docked to the stage's right
+  edge when the stage is 660px tall or shorter (see *Right-docked Move Log band*
+  in §2).
 - **Right-docked Move Log band**: the Move Log re-docks from the stage's bottom
-  edge to its right edge when the stage height is **≤ 784px** (inclusive; no
-  lower bound — the old 635px bound is deleted, and the old degenerate
-  "bottom-docked but the pinned panel doesn't fit" case is resolved; 784
-  rounds the live-measured fit minimum 783.5 = 52 + 16 + 551 + 16 + 144.5 + 4
-  up to the whole px). In-band the SAME card (a `.log-right` class toggle, no
+  edge to its right edge when the stage height is **≤ 660px** (inclusive; no
+  lower bound; 660 is a device-fit threshold from the supported device list,
+  not a measured fit point — between 660 and the old measured fit point (784.5)
+  the bottom dock is used, accepted). In-band the SAME card (a `.log-right`
+  class toggle, no
   duplicate element) sits banner + 16 from the top, 16px from the right and
   bottom edges, **headerless** (header row hidden in-band, still in the DOM),
   with a **column-major** flow of 32px buttons: explicit `.log-col` wrappers
@@ -783,17 +975,31 @@ in §2).
   was measured to spawn unreachable columns past the card edge and never grow
   scrollHeight). The card width is JS-driven — 34·cols + 24 = 58/92/126/160/
   194px for 1–5 columns (1 column at 0 moves; perCol = floor(clientHeight / 31),
-  clientHeight = stageH − 84) — no scrollbar while the moves fit, internal
+  clientHeight = stageH − 84 with the banner in view, stageH − 40 once it
+  auto-hides below 636) — no scrollbar while the moves fit, internal
   vertical scroll (`.log-scroll`) only past the 5-column capacity (below a
-  ≈332px stage). The canvas wrap's right inset is 16 + the card's live width
+  ≈332px stage with the banner in view — a defensive fallback below the
+  316px minimum). At 0 moves the in-band card shows the short "No moves yet."
+  placeholder (vertical, centered, aria-hidden); 1+ moves hides it, and clear
+  (Reset / Scramble / Solve) restores it — `renderMoves` is the single render
+  path. The canvas wrap's right inset is 16 + the card's live width
   (re-measured whenever the column count changes — move add/clear as well as
   resize) and its bottom reservation is 0 — the cube re-centers in the
-  remaining space. Out-of-band the bottom dock stands unchanged. Boundary
-  safety: 783.5 is an exact fit; ~1–2px of font/DPR drift erodes the 16px
-  clearance inside the reserved band by ~1–2px worst case, and an actual
-  overlap would require H < 767.5 — in-band, where the bottom is clear — so no
-  slack is needed. Full detail in §2 *Right-docked Move Log band*; covered by
-  `tests/log-dock-test.js` (142 checks, `npm run test:logdock`).
+  remaining space. Out-of-band the bottom dock stands unchanged. Full detail
+  in §2 *Right-docked Move Log band*; covered by
+  `tests/log-dock-test.js` (188 checks, `npm run test:logdock`).
+- **Banner auto-hide (stage < 636px)**: on the first key press or pointer
+  interaction the top banner slides out of view (stays in the DOM; status /
+  move-counter keep running); the canvas top band, the right-docked log top
+  and the pinned panel top all track the live banner rect (0-clamped) from
+  ≈68px to ≈16px; a resize back to ≥ 636 slides it in and disarms, re-entering
+  the band re-arms; the minimum-viewport guard disarms it (no hide behind the
+  opaque overlay). `tests/banner-hide-test.js`.
+- **Minimum-viewport guard (390×316)**: below `MIN_STAGE_W` × `MIN_STAGE_H`
+  (derived from the supported device list, `tests/README.md`) the stage is
+  `visibility: hidden` and the `#minvp-message` sibling covers the screen —
+  toggled bidirectionally at boot and on every resize by
+  `checkMinViewport()`. `tests/min-viewport-test.js`.
 - **Drawer first-load race**: Tailwind v4's browser build loads via the runtime
   **Play CDN `<script>`**, so its `w-12`/`gap`/`p-3` columns may not be laid out when the
   module first runs. Measuring the closed shift that early is too small and leaves
@@ -802,14 +1008,16 @@ in §2).
   re-measurements snap (no slide), so the panel never visibly slides or peeks on
   first load.
 - **Drawer width threshold** (the overlap rule and its `drawerOverlapsCube()`
-  test were deleted): the control drawer's **startup state is a width test** —
-  `decideStartupControlDrawer()` sets it open when the stage is wider than
-  750px and closed otherwise (boundary: 750 → closed, 751 → open) — and
+  test were deleted): the drawer's **startup state is a width test AND a
+  layout test** — `decideStartupControlDrawer()` sets it open when the stage
+  is wider than 750px **and** the live layout is TALL (a short layout starts
+  closed even on a wide stage; boundary: 750 → closed, 751 → open) — and
   `closeControlDrawerOnNarrow()`, run by the Scramble/Solve click handlers,
   re-measures the stage width at click time and slides the open drawer away
   only when it is 750px or narrower (on a wide stage the clicks leave it
-  open). Resizing never re-evaluates the drawer's state; the ResizeObserver
-  only re-measures the canvas band from the drawer's live position.
+  open). Resizing never re-evaluates the drawer's open/closed state; the
+  ResizeObserver only re-measures the canvas band from the drawer's live
+  position (the TALL/SHORT layout does re-evaluate on every pass).
 - **Batch animation**: scramble and solve clear the log, then enqueue the entire
   sequence up front (so the Move Log shows all buttons at once), then auto-advance
   via `startCurrent()` → `finishMove()` → `startCurrent()` … until the queue drains.
@@ -820,22 +1028,24 @@ in §2).
 - **Touch pinch-zoom**: the `Orbit` class handles two-finger pinch zoom in addition
   to mouse-wheel zoom. Single-finger touch orbit is also supported.
 - **Panel vertical placement**: `applyCanvasRect` also places the drawer
-  wrapper — stage height > 784px (bottom-docked log) → the unit (card + tab)
+  container — stage height > 660px (bottom-docked log, tall unit) → the unit
   vertically centered between the banner bottom and the Move Log top, clamped
-  so it never overlaps the banner (accepted trade-off: on a ≲320px-wide stage
-  with a full 36-move log the clamped panel can slightly overlap the Move Log
-  top); stage height 784 or below (right-docked log) and ≥ 635px
-  (`PANEL_FIT_MIN`) → centered between the banner bottom and the **stage
-  bottom** (the right-docked log leaves the stage bottom clear; at exactly 635
-  centering and pinning agree); below 635px → top-pinned at banner + 16px
-  (the `top-[68px]` first-paint fallback is banner 52px + 16px exactly; may
-  clip the stage bottom — by decision, no guard). The canvas rect never
+  so it never overlaps the banner; stage height 660 or below (right-docked
+  log) and ≥ 636px (`PANEL_FIT_MIN`, held at the device-fit value) → centered
+  between the banner bottom and the **stage bottom** (the right-docked log
+  leaves the stage bottom clear); below 636px → top-pinned at banner + 16px;
+  and in the SHORT layout the container spans the available area and the
+  single visible panel centers inside it (the face panel's slack at 316px is
+  −1px — clipped symmetrically, intentional). The `top-[68px]` first-paint
+  fallback is banner 52px + 16px exactly; may clip the stage bottom — by
+  decision, no guard. The canvas rect never
   moves with the panel — its top stays at banner + 16px in every branch.
 - **Render loop**: `requestAnimationFrame` loop with `paused` flag (set during
   screenshot capture). dt capped at 50ms to prevent spiral-of-death.
 - **`window.__RUBIKS__` hook**: `setCamera()` resets to home position; `setPixelRatio(pr)`
   forces the renderer's pixel ratio; `renderFrame()` renders with a transparent
-  background; `syncLog()` forces all log moves to "done" state; `waitUntilIdle()`
+  background; `syncLog()` forces all log moves to "done" state; `drawerState()`
+  reports the live drawer layout/state; `waitUntilIdle()`
   waits for animations to finish.
 - **Hint dismissal**: a capture-phase `document` listener dismisses the drag-to-orbit
   hint on the first `keydown` or `pointerdown` event (any element). If

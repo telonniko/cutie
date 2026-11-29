@@ -82,10 +82,41 @@
     font-size: 17px;
   }
 
-  /* Gallery */
+  /* Section headings (orientation + dimension badge) */
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 56px 0 22px;
+  }
+  .section-title h2 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .dim {
+    flex: none;
+    background: rgba(59, 167, 255, 0.12);
+    border: 1px solid rgba(59, 167, 255, 0.4);
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    padding: 4px 12px;
+    border-radius: 999px;
+  }
+  .section-title .rule {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--border), transparent);
+  }
+
+  /* Gallery — 2-column grid per section; each thumbnail's box matches the
+     render's aspect ratio exactly, so object-fit: cover crops nothing. */
   .gallery {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 28px;
   }
   @media (max-width: 900px) { .gallery { grid-template-columns: 1fr; } }
@@ -110,18 +141,18 @@
     position: relative;
     display: block;
     background: var(--card-2);
-    aspect-ratio: 16 / 10;
     overflow: hidden;
   }
-  /* The narrow-tall shot is a 440x700 render — the box matches the image's
-     aspect ratio exactly, so object-fit: cover crops nothing. */
-  .thumb.tall { aspect-ratio: 440 / 700; }
   .thumb img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
   }
+  /* Aspect ratios match the renders exactly (iPhone Pro Max viewports). */
+  .thumb.portrait { aspect-ratio: 440 / 795; }
+  .thumb.wide     { aspect-ratio: 832 / 330; }
+
   .step {
     position: absolute;
     top: 12px;
@@ -157,7 +188,8 @@
     flex: none;
   }
   .dot.solved { background: var(--good); box-shadow: 0 0 10px var(--good); }
-  .dot.scrambled { background: #3ba7ff; box-shadow: 0 0 10px #3ba7ff; }
+  .dot.drawer { background: #3ba7ff; box-shadow: 0 0 10px #3ba7ff; }
+  .dot.mid    { background: #f5a524; box-shadow: 0 0 10px #f5a524; }
   figcaption p {
     margin: 0;
     color: var(--muted);
@@ -185,84 +217,158 @@
       </div>
       <h1>Screenshot Gallery</h1>
       <p class="sub">
-        A single-file, client-side 3D Rubik's Cube solver powered by
-        Three.js and cubejs. The first three shots trace a full solve — from
-        a clean cube, through a scramble, back to solved — and the fourth
-        shows the narrow-tall layout with the Move Log re-docked to the
-        right edge.
+        The app on an <strong>iPhone Pro Max</strong>, captured headlessly at
+        the device's own dimensions — <strong>portrait 440×795</strong> and
+        <strong>landscape 832×330</strong>. Each section starts from a fresh
+        load and then drives the real UI: opening the drawer, swapping panels,
+        and catching a scramble mid-move.
       </p>
     </header>
 
+    <!-- ==================== PORTRAIT ==================== -->
+    <div class="section-title">
+      <h2>Portrait</h2>
+      <span class="dim">440 × 795</span>
+      <span class="rule" aria-hidden="true"></span>
+    </div>
+
     <section class="gallery">
       <figure>
-        <a class="thumb" href="solved.png" target="_blank" rel="noopener">
-          <span class="step">Step 1</span>
-          <img src="solved.png" alt="Cutie Rubik's Cube in its solved state, with the control panel drawer open and the Move Log panel at the bottom" loading="lazy" />
+        <a class="thumb portrait" href="pro-portrait-1.png" target="_blank" rel="noopener">
+          <span class="step">Shot 1</span>
+          <img src="pro-portrait-1.png" alt="Cutie in a 440x795 portrait viewport right after loading: solved cube centered, top banner reading Solved with Moves 0, the drag-to-orbit hint visible, drawer closed with its two tabs peeking from the left edge, and an empty Move Log docked at the bottom" loading="lazy" />
         </a>
         <figcaption>
-          <h2><span class="dot solved"></span>Solved</h2>
+          <h2><span class="dot solved"></span>Initial load</h2>
           <p>
-            The starting state: a fully-solved cube, each face one solid color,
-            status <strong>Solved</strong>, move counter at zero. On a wide
-            screen the control panel drawer opens by default (tap its tab — or press C —
-            to close it); the Move Log panel at the bottom is always visible.
+            A fresh load, captured after the boot toast fades and before any
+            interaction, so the <strong>“Drag to orbit · Scroll/Pinch to
+            zoom” hint is still up</strong>. The drawer starts
+            <strong>closed</strong> — the stage is ≤ 750px wide — with only the
+            Face/Control tabs peeking from the left; the empty Move Log
+            <strong>bottom-docks</strong> (stage taller than 660px) and shows
+            its full horizontal “No moves yet…” text.
           </p>
         </figcaption>
       </figure>
 
       <figure>
-        <a class="thumb" href="scrambled.png" target="_blank" rel="noopener">
-          <span class="step">Step 2</span>
-          <img src="scrambled.png" alt="Cutie Rubik's Cube after a random scramble, with the control panel drawer open and the Move Log panel at the bottom" loading="lazy" />
+        <a class="thumb portrait" href="pro-portrait-2.png" target="_blank" rel="noopener">
+          <span class="step">Shot 2</span>
+          <img src="pro-portrait-2.png" alt="Cutie in a 440x795 portrait viewport with the control drawer slid open: the tall layout shows both panels as one unit — the face-button grid above the control card with the speed slider, Scramble, Solve, step buttons and Reset — and the cube re-centered in the remaining space to the right" loading="lazy" />
         </a>
         <figcaption>
-          <h2><span class="dot scrambled"></span>Scrambled</h2>
+          <h2><span class="dot drawer"></span>Drawer open — tall layout</h2>
           <p>
-            A random scramble shuffles the cube into a mixed state. The status
-            indicator flips to <strong>Scrambled</strong> and the <strong>Move
-            Log</strong> at the bottom shows the whole sequence as move-buttons
-            in wrapping rows (they wrap at the panel width), the control panel drawer still open
-            around the cube.
+            Clicking a tab slides the drawer open; the hint was dismissed by
+            the same click. With room to spare the layout is
+            <strong>tall</strong>, so <strong>both panels show at once</strong>
+            as a single unit — the face-button grid (CW / CCW / Half columns)
+            stacked over the control card (speed slider, Scramble, Solve,
+            ← Step / Step →, Reset). The cube re-centers in the empty space to
+            the right of the drawer; 0 moves, solved.
           </p>
         </figcaption>
       </figure>
 
       <figure>
-        <a class="thumb" href="solved-after.png" target="_blank" rel="noopener">
-          <span class="step">Step 3</span>
-          <img src="solved-after.png" alt="Cutie Rubik's Cube solved again after the solver runs, with the control panel drawer open and the Move Log panel at the bottom" loading="lazy" />
+        <a class="thumb portrait" href="pro-portrait-3.png" target="_blank" rel="noopener">
+          <span class="step">Shot 3</span>
+          <img src="pro-portrait-3.png" alt="Cutie mid-scramble in a 440x795 portrait viewport: the top layer of the cube caught roughly 45 degrees into its quarter turn, status pill reading Turning, and the bottom-docked Move Log showing the full 24-move sequence with the tenth button, U, highlighted amber" loading="lazy" />
         </a>
         <figcaption>
-          <h2><span class="dot solved"></span>Solved Again</h2>
+          <h2><span class="dot mid"></span>Mid-scramble — move 10 in flight</h2>
           <p>
-            cubejs finds a short solution and the cube animates step-by-step
-            back to order. Status returns to <strong>Solved</strong>, and the
-            <strong>Move Log</strong> at the bottom shows the full solution as
-            move-buttons in wrapping rows (they wrap at the panel width), the control panel drawer
-            still open.
+            Caught during a 24-move scramble, with <strong>move 10 (a U
+            quarter turn) at ≈45°</strong> of its rotation — the top layer is
+            visibly turned. The status pill reads <strong>Turning…</strong>,
+            the drawer is closed (scrambling on a narrow stage keeps it that
+            way), and the bottom-docked Move Log shows the whole sequence with
+            the tenth button highlighted.
+          </p>
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- ==================== LANDSCAPE ==================== -->
+    <div class="section-title">
+      <h2>Landscape</h2>
+      <span class="dim">832 × 330</span>
+      <span class="rule" aria-hidden="true"></span>
+    </div>
+
+    <section class="gallery">
+      <figure>
+        <a class="thumb wide" href="pro-landscape-1.png" target="_blank" rel="noopener">
+          <span class="step">Shot 1</span>
+          <img src="pro-landscape-1.png" alt="Cutie in an 832x330 landscape viewport right after loading: the top banner is visible with Solved and Moves 0, the drag-to-orbit hint is up, the drawer is closed with its tabs at the left edge, and the Move Log is docked to the right edge showing a vertical No moves yet. placeholder" loading="lazy" />
+        </a>
+        <figcaption>
+          <h2><span class="dot solved"></span>Initial load — right-docked log</h2>
+          <p>
+            A fresh load at 832×330, before any interaction: the <strong>top
+            banner is still visible</strong> (it auto-hides only on the first
+            interaction) and the drag hint is up. The stage is ≤ 660px tall,
+            so the Move Log <strong>docks to the right edge</strong> as a
+            headerless card showing its vertical <strong>“No moves yet.”</strong>
+            placeholder, and the drawer starts closed (short layout).
           </p>
         </figcaption>
       </figure>
 
       <figure>
-        <a class="thumb tall" href="narrow-tall.png" target="_blank" rel="noopener">
-          <span class="step">Narrow-Tall</span>
-          <img src="narrow-tall.png" alt="Cutie in a narrow-tall 440x700 viewport: the Move Log re-docked to the right edge as a headerless card of move-buttons filling columns top to bottom, the cube centered in the remaining space, the control panel closed with its tab peeking in from the left" loading="lazy" />
+        <a class="thumb wide" href="pro-landscape-2.png" target="_blank" rel="noopener">
+          <span class="step">Shot 2</span>
+          <img src="pro-landscape-2.png" alt="Cutie in an 832x330 landscape viewport with the drawer open showing the face panel: a three-column grid of face-turn buttons fills the panel, the Face tab is highlighted, the top banner has slid out of view, the cube is centered in the remaining space, and the right-docked Move Log shows the vertical No moves yet. placeholder" loading="lazy" />
         </a>
         <figcaption>
-          <h2><span class="dot scrambled"></span>Narrow-Tall (440×700)</h2>
+          <h2><span class="dot drawer"></span>Drawer open — face panel (short)</h2>
           <p>
-            A 440×700 viewport puts the stage at or under the 784px
-            right-dock height, so the <strong>Move Log</strong> re-docks to
-            the <strong>right edge</strong> as a <strong>headerless card</strong>
-            (no title or count in the docked band): move-buttons fill its
-            columns top to bottom (16px clearances, no scrollbar while they
-            fit), and the columns <strong>grow as moves accumulate</strong>
-            — the card widens from 58px (one column) to 194px (five),
-            re-centering the cube in the remaining space. At 440px wide the
-            stage is ≤ 750px, so the control panel starts
-            <strong>closed</strong> — its tab peeks in from the left. Above
-            784px the log bottom-docks.
+            The first click opens the drawer — and, on a stage this short, the
+            <strong>top banner slides out</strong> to make room. The layout is
+            <strong>short</strong>, so only <strong>one panel shows</strong>:
+            the face-button grid (CW / CCW / Half), with its
+            <strong>Face tab highlighted</strong>; the Control tab sits
+            below, unlit. 0 moves, solved, right-docked log still empty.
+          </p>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <a class="thumb wide" href="pro-landscape-3.png" target="_blank" rel="noopener">
+          <span class="step">Shot 3</span>
+          <img src="pro-landscape-3.png" alt="Cutie in an 832x330 landscape viewport with the drawer showing the control panel instead of the face panel: animation speed slider, Scramble and Solve buttons, the disabled step buttons and the red Reset button, with the Control tab highlighted and the cube centered to the right" loading="lazy" />
+        </a>
+        <figcaption>
+          <h2><span class="dot drawer"></span>Drawer open — control panel (short)</h2>
+          <p>
+            Pressing <strong><code>c</code></strong> swaps the panel in the
+            same short drawer: now the <strong>control card</strong> shows —
+            the animation-speed slider (1.0×), <strong>Scramble</strong> and
+            <strong>Solve</strong>, the ← Step / Step → buttons (both
+            disabled at 0 moves) and <strong>Reset</strong> — with the
+            Control tab highlighted. The banner stays out and the cube
+            re-centers in the space to the right.
+          </p>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <a class="thumb wide" href="pro-landscape-4.png" target="_blank" rel="noopener">
+          <span class="step">Shot 4</span>
+          <img src="pro-landscape-4.png" alt="Cutie mid-scramble in an 832x330 landscape viewport: the bottom layer of the cube caught partway through a 180-degree D2 turn, and the right-docked Move Log filled with four columns of move buttons, the tenth, D2, highlighted amber" loading="lazy" />
+        </a>
+        <figcaption>
+          <h2><span class="dot mid"></span>Mid-scramble — move 10 in flight</h2>
+          <p>
+            The same catch as the portrait shot, in the short landscape
+            layout: a 24-move scramble with <strong>move 10 (a D2 half turn)
+            at ≈56° of its 180° rotation</strong> — the bottom layer caught
+            mid-swing. The right-docked Move Log is filled with four columns
+            of move buttons, the tenth (<strong>D2</strong>) highlighted, and
+            the drawer is closed with its tabs peeking from the left (the
+            banner is out — triggering the scramble counts as the first
+            interaction).
           </p>
         </figcaption>
       </figure>
@@ -270,8 +376,7 @@
 
     <footer>
       <p>
-        Captured headlessly with Playwright &middot;
-        <a href="../design/cutie_design.md">spec</a> &middot;
+        Captured headlessly with Playwright at iPhone Pro Max dimensions &middot;
         <a href="../../index.html">launch the app</a>
       </p>
     </footer>

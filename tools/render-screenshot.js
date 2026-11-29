@@ -2,9 +2,11 @@
  * tools/render-screenshot.js
  * --------------------------
  * Drives the real index.html in headless Chromium (Playwright) and produces
- * the three project screenshots — solved, scrambled, and solved-after-solve.
+ * the three historical 1440×900 captures — solved, scrambled, and
+ * solved-after-solve (the tracked gallery is now the seven iPhone Pro Max
+ * shots, rendered with this same pattern).
  *
- * Each shot shows the control drawer open (left edge) — plus the
+ * Each shot shows the drawer open (both panels, left edge) — plus the
  * always-visible Move Log panel at the bottom — the layout the app produces on
  * a wide screen.  The scramble and solve are triggered by
  * clicking the real Scramble / Solve buttons (not by pushing an algorithm in
@@ -105,7 +107,8 @@ async function main() {
   }
 
   // ---- Drawer state per shot ----------------------------------------------
-  // All three shots show the control drawer open (left edge) — the layout
+  // All three shots show the unified drawer open (both panels, left edge) — the
+  // layout
   // the app produces on a wide screen — plus the always-visible Move Log panel
   // at the bottom.  Opening the drawer is a tab click, the real user gesture
   // (it works on iPad with no keyboard).  The check-and-toggle makes each shot

@@ -1,7 +1,8 @@
 /**
  * tests/press-test.js — keyboard-shortcut tests:
- *   - 'c' toggles the control drawer open/closed
- *     ('t' no longer does anything — the shortcut moved from T to C)
+ *   - 'c' toggles the control drawer and 't' toggles the face drawer — the
+ *     TEMPORARY tie means both cards slide as one unit, so each key toggles
+ *     both (both tabs' aria-expanded move together)
  *   - Alt/Option + face key performs a 180° half turn
  *     (Shift is the prime modifier; Alt is the half-turn modifier)
  */
@@ -34,9 +35,12 @@ function findExecutable() {
 
   const results = [];
   const check = (name, cond, info) => { results.push((cond ? 'PASS' : 'FAIL') + '  ' + name + '  ' + info); };
-  // The drawer's open/closed state, read from the tab's aria-expanded attribute.
+  // The drawer unit's open/closed state, read from each tab's aria-expanded
+  // attribute (the TEMPORARY tie: both tabs always agree).
   const drawerOpen = () => page.evaluate(
     () => document.getElementById('control-drawer-tab').getAttribute('aria-expanded'));
+  const faceOpen = () => page.evaluate(
+    () => document.getElementById('face-drawer-tab').getAttribute('aria-expanded'));
   const isSolved = () => page.evaluate(() => window.__RUBIKS__.isSolved());
   async function resetIdle() {
     // #btn-reset lives in the control drawer: open it first (already open on
@@ -51,20 +55,33 @@ function findExecutable() {
   }
 
   // ---- 1) 'c' key toggles the drawer open/closed. --------------------------
-  //    On this wide (1440px) viewport the control drawer STARTS OPEN, so the
-  //    first 'c' slides it back and the second slides it out.
+  //    On this wide (1440px) viewport the drawer unit STARTS OPEN, so the
+  //    first 'c' slides it back and the second slides it out. With the
+  //    TEMPORARY tie the face tab's aria moves with it.
   check('drawer starts open (wide viewport)', await drawerOpen() === 'true', await drawerOpen());
   await page.keyboard.press('c');
   await page.waitForTimeout(400);
-  check('c key closes drawer', await drawerOpen() === 'false', await drawerOpen());
+  check('c key closes drawer (tied: face tab agrees)',
+    await drawerOpen() === 'false' && await faceOpen() === 'false',
+    `control=${await drawerOpen()} face=${await faceOpen()}`);
   await page.keyboard.press('c');
   await page.waitForTimeout(400);
-  check('c key re-opens drawer', await drawerOpen() === 'true', await drawerOpen());
+  check('c key re-opens drawer (tied: both tabs agree)',
+    await drawerOpen() === 'true' && await faceOpen() === 'true',
+    `control=${await drawerOpen()} face=${await faceOpen()}`);
 
-  // ---- 1b) 't' no longer toggles the drawer (shortcut moved T -> C). --------
+  // ---- 1b) 't' toggles the face drawer — the TEMPORARY tie means it
+  //    toggles the whole coupled unit (both cards slide together). --------
   await page.keyboard.press('t');
   await page.waitForTimeout(400);
-  check('t key does nothing', await drawerOpen() === 'true', await drawerOpen());
+  check('t key closes drawer (tied: control tab agrees)',
+    await drawerOpen() === 'false' && await faceOpen() === 'false',
+    `control=${await drawerOpen()} face=${await faceOpen()}`);
+  await page.keyboard.press('t');
+  await page.waitForTimeout(400);
+  check('t key re-opens drawer (tied: both tabs agree)',
+    await drawerOpen() === 'true' && await faceOpen() === 'true',
+    `control=${await drawerOpen()} face=${await faceOpen()}`);
 
   // ---- 2) Alt/Option + face key performs a 180° half turn. -----------------
   //    Half turns have no on-screen-only keyboard button, so Alt/Option is the
