@@ -32,9 +32,11 @@
  *     - 440x800   (stage 800 > 660)   -> bottom dock; panel centered between
  *                                       banner bottom and log top (equal gaps)
  *     - 440x661   (stage 661 > 660)   -> bottom dock just above the band;
- *                                       the 554px unit does not fit under
- *                                       the banner -> clamped to the banner
- *                                       bottom
+ *                                       space < the 554px unit -> SHORT
+ *                                       layout: the container top-pins at
+ *                                       banner bottom + 16 (the top band)
+ *                                       and the single (face) panel centers
+ *                                       inside it
  *     - 440x635   (stage 635 < 636)   -> right dock; panel top-pinned at
  *                                       banner bottom + 16
  *     - 1440x1366 (stage capped at 1276 > 660) -> centering branch at the
@@ -69,8 +71,8 @@ const scenarios = [
     desc: 'right dock at the 660 boundary: centered banner bottom <-> stage bottom (660 <= 660)' },
   { w: 440,  h: 800,  branch: 'center-log',   docked: false, wide: false,
     desc: 'bottom dock: centered banner bottom <-> log top (800 > 660, unclamped)' },
-  { w: 440,  h: 661,  branch: 'clamped',      docked: false, wide: false,
-    desc: 'bottom dock just above the band: 554px unit clamped to the banner bottom (661 > 660)' },
+  { w: 440,  h: 661,  branch: 'short-center', docked: false, wide: false,
+    desc: 'bottom dock just above the band: space < 554 -> short layout, container at the top band, panel centered (661 > 660)' },
   { w: 440,  h: 635,  branch: 'pin',          docked: true,  wide: false,
     desc: 'right dock below 636: top-pinned at banner bottom + 16 (635 < 636)' },
   { w: 1440, h: 1366, branch: 'center-log',   docked: false, wide: true,
@@ -104,6 +106,9 @@ function measure(page) {
       logTop: rel(logWrapEl.getBoundingClientRect()).top,
       docked: logWrapEl.classList.contains('log-right'),
       unitTop: rel(unit.getBoundingClientRect()).top,
+      unitH_live: rel(unit.getBoundingClientRect()).height,
+      faceTop: rel(document.getElementById('face-drawer-card').getBoundingClientRect()).top,
+      faceH: rel(document.getElementById('face-drawer-card').getBoundingClientRect()).height,
       unitH,
       canvasTop: bands.top,
       canvasTopBand: bands.bands.top,
@@ -161,13 +166,20 @@ function measure(page) {
       check(tag(s) + 'panel top-pinned at banner + 16 (H < 636)',
         near(m.unitTop - m.bannerBottom, 16),
         `unitTop=${m.unitTop.toFixed(1)}px bannerBottom=${m.bannerBottom.toFixed(1)}px gap=${(m.unitTop - m.bannerBottom).toFixed(1)}px`);
-    } else if (s.branch === 'clamped') {
-      // Bottom-dock centering with the unit TALLER than the banner-to-log
-      // space: the Math.max(bannerBottom, ...) clamp pins it flush under the
-      // banner (equal gaps are impossible — the space is negative).
-      check(tag(s) + 'panel clamped flush to the banner bottom (space < unitH)',
-        near(m.unitTop, m.bannerBottom) && m.unitH > m.logTop - m.bannerBottom,
-        `unitTop=${m.unitTop.toFixed(1)}px bannerBottom=${m.bannerBottom.toFixed(1)}px logTop=${m.logTop.toFixed(1)}px unitH=${m.unitH.toFixed(1)}px`);
+    } else if (s.branch === 'short-center') {
+      // Bottom-dock with the space SHORTER than the 554px unit: the
+      // SHORT layout. The container top-pins at banner + 16 (the live top
+      // band) and spans down to the log top − 16; the single panel is
+      // vertically centered inside that span (containerH_live < unitH).
+      check(tag(s) + 'short layout: container top-pinned at banner + 16',
+        near(m.unitTop, m.bannerBottom + 16) && m.unitH_live < m.unitH,
+        `unitTop=${m.unitTop.toFixed(1)}px bannerBottom=${m.bannerBottom.toFixed(1)}px containerH=${m.unitH_live.toFixed(1)}px cardSum=${m.unitH.toFixed(1)}px`);
+      check(tag(s) + 'container spans down to the log top − 16',
+        near(m.unitTop + m.unitH_live, m.logTop - 16),
+        `unitBottom=${(m.unitTop + m.unitH_live).toFixed(1)}px logTop−16=${(m.logTop - 16).toFixed(1)}px`);
+      check(tag(s) + 'the single (face) panel is centered in the container',
+        near(m.faceTop - m.unitTop, (m.unitH_live - m.faceH) / 2),
+        `faceTop−unitTop=${(m.faceTop - m.unitTop).toFixed(1)}px (span−faceH)/2=${((m.unitH_live - m.faceH) / 2).toFixed(1)}px`);
     } else {
       // Bottom dock: equidistant between the banner bottom and the log
       // wrapper's top edge (equal gaps), clamped off the banner.

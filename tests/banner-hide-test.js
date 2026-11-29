@@ -31,8 +31,8 @@
  *       three tops ≈ 16) -> moves still count with the banner offscreen ->
  *       resize 600 -> 700 (banner back, canvas top ≈ 68; the log is now
  *       OUT of the right-dock band — band max is 660 — so it bottom-docks
- *       and the panel centers between the banner bottom and the log top,
- *       just fitting with ~4px gaps) -> 700 -> 600 (next interaction, a
+ *       and the drawer goes SHORT: the container top-pins at banner + 16
+ *       and the single (face) panel centers inside it) -> 700 -> 600 (next interaction, a
  *       pointerdown, hides it again)
  *     - 440x635 (H < 636, one px below fit): the first interaction hides
  *       the banner (exact-boundary pair with 636)
@@ -93,10 +93,13 @@ function measure(page) {
       logTop: card.getBoundingClientRect().top - sr.top,
       docked: logWrapEl.classList.contains('log-right'),
       unitTop: unit.getBoundingClientRect().top - sr.top,
+      unitH_live: unit.getBoundingClientRect().height,
+      faceTop: document.getElementById('face-drawer-card').getBoundingClientRect().top - sr.top,
+      faceH: document.getElementById('face-drawer-card').getBoundingClientRect().height,
       // Unit height = face card H + row gap + control card H, live-measured
-      // from the cards (in independent mode the control card is out of the
-      // grid flow and #control-drawer's rect is shrunken; the layout still
-      // centers on the same quantity — see computeDrawerMode in index.html).
+      // from the cards (the quantity computeDrawerLayout compares against;
+      // in the short layout the CONTAINER rect is the span, not this sum —
+      // that is unitH_live).
       unitH: document.getElementById('face-drawer-card').getBoundingClientRect().height
         + (parseFloat(getComputedStyle(unit).rowGap) || 4)
         + document.getElementById('control-drawer-card').getBoundingClientRect().height,
@@ -179,9 +182,13 @@ function measure(page) {
   check(tag + 'log bottom-docked at 700 (out-of-band: band max is now 660)',
     !m.docked && m.logWrapTop > 300,
     `docked=${m.docked} logTop=${m.logTop.toFixed(1)}px logWrapTop=${m.logWrapTop.toFixed(1)}px`);
-  check(tag + 'panel centered on the bottom-dock branch at 700 (banner bottom <-> log top, unit 554 just fits: ~4px gaps)',
-    m.unitTop > 30 && near(m.unitTop - m.bannerBottom, m.logWrapTop - (m.unitTop + m.unitH)),
-    `unitTop=${m.unitTop.toFixed(1)}px bannerBottom=${m.bannerBottom.toFixed(1)}px logWrapTop=${m.logWrapTop.toFixed(1)}px unitH=${m.unitH.toFixed(1)}px gapAbove=${(m.unitTop - m.bannerBottom).toFixed(1)}px gapBelow=${(m.logWrapTop - m.unitTop - m.unitH).toFixed(1)}px`);
+  check(tag + 'short layout at 700: container top-pinned at banner + 16, single panel centered inside (span < unitH)',
+    m.unitTop > 30 && near(m.unitTop, m.bannerBottom + 16) && m.unitH_live > 0 && m.unitH_live < m.unitH
+      && near(m.unitTop - m.bannerBottom, m.logWrapTop - (m.unitTop + m.unitH_live)),
+    `unitTop=${m.unitTop.toFixed(1)}px bannerBottom=${m.bannerBottom.toFixed(1)}px logWrapTop=${m.logWrapTop.toFixed(1)}px containerH=${m.unitH_live.toFixed(1)}px cardSum=${m.unitH.toFixed(1)}px gapAbove=${(m.unitTop - m.bannerBottom).toFixed(1)}px gapBelow=${(m.logWrapTop - m.unitTop - m.unitH_live).toFixed(1)}px`);
+  check(tag + 'the single (face) panel is vertically centered in the container',
+    near(m.faceTop - m.unitTop, (m.unitH_live - m.faceH) / 2),
+    `faceTop−unitTop=${(m.faceTop - m.unitTop).toFixed(1)}px (span−faceH)/2=${((m.unitH_live - m.faceH) / 2).toFixed(1)}px faceH=${m.faceH.toFixed(1)}px`);
 
   // --- Resize 700 -> 600 (re-enters H < 636): re-armed, so the NEXT first
   //   interaction (here a pointerdown) hides it again (one-shot per episode).
