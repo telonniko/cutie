@@ -202,7 +202,9 @@
      overflow hidden); the wrapping row becomes a COLUMN-MAJOR flow (each
      column fills top→bottom, then the next column to the right); the header
      row (title + count) is HIDDEN — the docked card is headerless, the
-     bottom dock keeps its full header; the empty-state hint is hidden.
+     bottom dock keeps its full header; the empty-state hint becomes the
+     card's vertical "No moves yet." placeholder (see the #log-empty rules
+     below).
      #stage-scoped selectors out-specificity the runtime-injected Tailwind
      utilities. */
   #stage .log-right {
@@ -230,7 +232,7 @@
      width formula uses — so the columns are not left-aligned against the
      card edge with dead space. While the moves fit, no internal scroll:
      overflow hidden clips the column flow at the card edge ... */
-  #stage .log-right #move-log { flex: 1 1 0; min-height: 0; max-height: none; overflow: hidden; padding: 4px 12px; }
+  #stage .log-right #move-log { flex: 1 1 0; min-height: 0; max-height: none; overflow: hidden; padding: 4px 12px; position: relative; /* anchors the in-band #log-empty placeholder (inset 0) */ }
   /* ... Scroll fallback: the moves exceed the 5-column cap × per-column
      capacity (perCol = floor(#move-log clientHeight / 31px live)) — only
      possible below a stage height ≈ 332px with the banner in view (clientH
@@ -268,10 +270,33 @@
     display: flex; flex-direction: column; gap: 2px;
     width: 2rem; /* one 32px button column; #log-list's gap-0.5 spaces the columns */
   }
-  /* The empty-state hint is hidden in-band (headerless card: nothing else
-     to say "0 moves"). !important beats the inline display renderMoves()
-     sets for the bottom dock. */
-  #stage .log-right #log-empty { display: none !important; }
+  /* In-band empty state: the SAME #log-empty element renderMoves shows at
+     0 moves becomes the headerless card's placeholder — only its short
+     "No moves yet." span (the detail sentence is hidden below: too long
+     for the vertical band), read top→bottom (writing-mode, consistent
+     with the band's other vertical text — the drawer tabs), centered in
+     the card, muted like the bottom dock (the element's own text-slate-500
+     text-xs). pointer-events none: the card is pointer-events-auto, the
+     hint is decorative; applyCanvasRect sets aria-hidden in-band (the
+     bottom dock stays screen-reader text). renderMoves hides the element
+     via .log-empty-gone at the first move and restores it on every clear
+     (resetMoves -> renderMoves is the single render path: recordMove,
+     resetCube/Scramble/Solve clears, the 36-move cap refuses without
+     touching the log). */
+  #stage .log-right #log-empty {
+    position: absolute; inset: 0;
+    display: flex;
+    writing-mode: vertical-rl; text-orientation: mixed;
+    align-items: center;    /* cross axis = horizontal: center the text column */
+    justify-content: center;/* main axis = vertical (writing-mode): center the text */
+    margin: 0; padding: 0;
+    pointer-events: none;
+  }
+  #stage .log-right .log-empty-detail { display: none; }
+  /* renderMoves toggles this class at n > 0 (replaces the old inline
+     display). !important beats the in-band flex above, so ONE rule hides
+     the hint in both docks. */
+  #log-empty.log-empty-gone { display: none !important; }
   /* Top banner: the auto-hide slide (below stage height 636 — the first
      interaction slides it OUT OF VIEW, not out of the DOM: transform only,
      the status/move-counter updates keep running untouched, and
@@ -357,8 +382,11 @@
         <span id="log-count" class="text-[11px] text-slate-500">0 moves</span>
       </div>
       <div id="move-log" class="scroll-thin log-cap overflow-y-auto px-3 py-2 text-sm">
+        <!-- Two spans so the right dock can show ONLY the short
+             "No moves yet." (detail hidden there — see the .log-right CSS);
+             inline here they read as the one original sentence. -->
         <p id="log-empty" class="text-slate-500 text-xs leading-relaxed px-1 py-1">
-          No moves yet. Use the buttons or keyboard to turn faces, then <b class="text-slate-300">Solve</b> to watch it come back.
+          <span class="log-empty-short">No moves yet.</span><span class="log-empty-detail"> Use the buttons or keyboard to turn faces, then <b class="text-slate-300">Solve</b> to watch it come back.</span>
         </p>
         <!-- Fixed 32px buttons that auto-wrap at the panel width, wrapping to
              as many rows as needed. -->
@@ -915,7 +943,7 @@
     try {
     const n = state.moves.length;
     logCount.textContent = n + (n === 1 ? ' move' : ' moves');
-    logEmpty.style.display = n ? 'none' : 'block';
+    logEmpty.classList.toggle('log-empty-gone', n > 0); // was inline display
     logList.innerHTML = '';
     // Right dock: the log flows COLUMN-MAJOR (each column fills top→bottom,
     // then the next column to the right) and the buttons are split into
@@ -1657,6 +1685,10 @@
     // changes.
     const logRightDocked = stageH <= NARROW_LOG_FIT_MAX;
     logWrapEl.classList.toggle('log-right', logRightDocked);
+    // In-band the placeholder is decorative (vertical "No moves yet."); the
+    // bottom dock stays screen-reader text — keep the attribute live with the
+    // dock so neither mode lies to assistive tech.
+    logEmpty.setAttribute('aria-hidden', logRightDocked ? 'true' : 'false');
     logWrapEl.style.top = logRightDocked ? (bannerBottom + CLEARANCE) + 'px' : '';
     // Panel top (the wrapper is stage-absolute, so stage-relative offsets).
     // SHORT layout: the container spans the WHOLE allowed region — its top

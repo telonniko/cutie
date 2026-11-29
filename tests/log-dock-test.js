@@ -74,6 +74,13 @@
  *     - resize crossing 654 -> 661 -> 654 re-dock/undock (threshold 660)
   *     - undock WITH moves: 440x654 + 36 moves (2 .log-col cols) -> 800
   *       (flat .move-btn bottom-dock row) -> 654 (column split returns)
+ *     - empty placeholder in-band: at 0 moves the SAME #log-empty element
+ *       shows ONLY its short "No moves yet." span, vertically
+ *       (writing-mode vertical-rl), centered in the card, aria-hidden
+ *       (decorative); at 1+ moves it is hidden; after Reset (key '0')
+ *       it is visible + centered again (renderMoves is the single render
+ *       path). The bottom dock keeps the full sentence, readable (no
+ *       aria-hidden).
  *
  * Needs: Node, Playwright + Chromium.  Run: `node tests/log-dock-test.js`
  */
@@ -161,6 +168,13 @@ function measure(page) {
       flatRow: Array.from(logList.children).length > 0
         && Array.from(logList.children).every(el => el.classList.contains('move-btn')),
       emptyHidden: getComputedStyle(document.getElementById('log-empty')).display === 'none',
+      // In-band empty placeholder (the short "No moves yet." span): its
+      // reading mode, the decorative aria-hidden, and how far its center
+      // sits from the card's center (each axis).
+      emptyWritingMode: getComputedStyle(document.getElementById('log-empty')).writingMode,
+      emptyAriaHidden: document.getElementById('log-empty').getAttribute('aria-hidden') === 'true',
+      emptyCenterDX: (() => { const s = document.querySelector('#log-empty .log-empty-short'); return s ? Math.abs((s.getBoundingClientRect().left + s.getBoundingClientRect().right) / 2 - (cardR.left + cardR.right) / 2) : null; })(),
+      emptyCenterDY: (() => { const s = document.querySelector('#log-empty .log-empty-short'); return s ? Math.abs((s.getBoundingClientRect().top + s.getBoundingClientRect().bottom) / 2 - (cardR.top + cardR.bottom) / 2) : null; })(),
       headerHidden: getComputedStyle(card.firstElementChild).display === 'none',
       logCount: document.getElementById('log-count').textContent,
       unitTop: document.getElementById('control-drawer').getBoundingClientRect().top - sr.top,
@@ -238,7 +252,11 @@ async function pressMoves(page, count) {
         !m.logScrollOn && m.logScrollH <= m.logClientH + TOL,
         `scrollH=${m.logScrollH}px clientH=${m.logClientH}px scrollOn=${m.logScrollOn}`);
       check(tag + 'header hidden in-band (headerless card)', m.headerHidden, `headerHidden=${m.headerHidden}`);
-      check(tag + 'empty hint hidden in-band', m.emptyHidden, `hidden=${m.emptyHidden}`);
+      check(tag + 'empty placeholder VISIBLE in-band at 0 moves', !m.emptyHidden, `hidden=${m.emptyHidden}`);
+      check(tag + 'placeholder vertical (writing-mode vertical-rl)', m.emptyWritingMode === 'vertical-rl', `writingMode=${m.emptyWritingMode}`);
+      check(tag + 'placeholder aria-hidden (decorative in-band)', m.emptyAriaHidden, `aria-hidden=${m.emptyAriaHidden}`);
+      check(tag + 'placeholder centered in the card', m.emptyCenterDX !== null && near(m.emptyCenterDX, 0) && near(m.emptyCenterDY, 0),
+        `dX=${m.emptyCenterDX === null ? 'n/a' : m.emptyCenterDX.toFixed(1)}px dY=${m.emptyCenterDY === null ? 'n/a' : m.emptyCenterDY.toFixed(1)}px`);
       check(tag + 'counter still tracks "0 moves" (hidden, single source)', m.logCount === '0 moves', `logCount="${m.logCount}"`);
       if (s.unitTop !== undefined) {
         check(tag + `unit top ~= ${s.unitTop.toFixed(1)} (centered; tight ±0.5)`,
@@ -248,6 +266,9 @@ async function pressMoves(page, count) {
     } else {
       check(tag + 'bottom dock stands (no .log-right)', !m.docked, `docked=${m.docked}`);
       check(tag + 'header visible in the bottom dock', !m.headerHidden, `headerHidden=${m.headerHidden}`);
+      check(tag + 'bottom dock keeps its placeholder (visible, not aria-hidden)',
+        !m.emptyHidden && !m.emptyAriaHidden,
+        `hidden=${m.emptyHidden} ariaHidden=${m.emptyAriaHidden}`);
       check(tag + 'card spans the stage (right-1, 4px)',
         near(m.cardRightInset, 4), `right inset=${m.cardRightInset.toFixed(1)}px`);
       check(tag + 'canvas right inset 0', near(m.canvasRight, 0, 1),
@@ -495,6 +516,44 @@ async function pressMoves(page, count) {
     check(tag + 're-dock: the column split returns (2 .log-col cols, 92px card)',
       m.docked && m.logColCount === 2 && m.btnCount === 36 && near(m.cardW, widthForCols(2)),
       `docked=${m.docked} cols=${m.logColCount} cardW=${m.cardW.toFixed(1)}px`);
+    await page.close();
+  }
+
+  // --- Reset restores the in-band placeholder: 440x654, 0 moves (shown) ->
+  //   36 moves (hidden) -> Reset via key '0' (resetCube -> resetMoves ->
+  //   renderMoves, the single render path) -> shown + vertical + centered
+  //   again. The 36-move cap path never touches the log, so clear is the
+  //   only path that must restore it.
+  {
+    const page = await browser.newPage({ viewport: { width: 440, height: 654 } });
+    await page.goto('file://' + path.join(ROOT, 'index.html'), { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__RUBIKS__ && window.__RUBIKS__.ready === true, { timeout: 120000 });
+    await page.waitForTimeout(300);
+    const tag = '[reset restores placeholder, 440x654, 36 moves -> Reset] ';
+
+    let m = await measure(page);
+    check(tag + 'placeholder visible + vertical at 0 moves',
+      !m.emptyHidden && m.emptyWritingMode === 'vertical-rl',
+      `hidden=${m.emptyHidden} writingMode=${m.emptyWritingMode}`);
+
+    await pressMoves(page, 36);
+    m = await measure(page);
+    check(tag + 'placeholder hidden after 36 moves', m.emptyHidden, `hidden=${m.emptyHidden}`);
+
+    await page.evaluate(() => window.__RUBIKS__.waitUntilIdle(10000));
+    await page.keyboard.press('0');
+    await page.waitForFunction(
+      () => document.getElementById('move-counter').textContent === '0', { timeout: 10000 });
+    await page.evaluate(() => window.__RUBIKS__.waitUntilIdle(10000));
+    m = await measure(page);
+    check(tag + 'placeholder visible + vertical again after reset',
+      !m.emptyHidden && m.emptyWritingMode === 'vertical-rl' && m.emptyAriaHidden,
+      `hidden=${m.emptyHidden} writingMode=${m.emptyWritingMode} ariaHidden=${m.emptyAriaHidden}`);
+    check(tag + 'placeholder centered again after reset',
+      m.emptyCenterDX !== null && near(m.emptyCenterDX, 0) && near(m.emptyCenterDY, 0),
+      `dX=${m.emptyCenterDX === null ? 'n/a' : m.emptyCenterDX.toFixed(1)}px dY=${m.emptyCenterDY === null ? 'n/a' : m.emptyCenterDY.toFixed(1)}px`);
+    check(tag + 'log back to 0 buttons / 0 moves',
+      m.btnCount === 0 && m.logCount === '0 moves', `btns=${m.btnCount} logCount="${m.logCount}"`);
     await page.close();
   }
 
