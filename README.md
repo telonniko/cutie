@@ -12,13 +12,14 @@ Everything runs locally: no backend, no build step. Just open `index.html`.
 
 ## Screenshots
 
-A full solve in three frames — solved → scrambled → solved-again:
+The app on an iPhone Pro Max — portrait (440×795) and landscape (832×330):
 
-| Solved | Scrambled | Solved again |
-|:--:|:--:|:--:|
-| ![Solved](docs/screenshots/solved.png) | ![Scrambled](docs/screenshots/scrambled.png) | ![Solved after solving](docs/screenshots/solved-after.png) |
+| Portrait (440×795) | Landscape (832×330) |
+|:--:|:--:|
+| ![Portrait — initial load](docs/screenshots/pro-portrait-1.png) | ![Landscape — initial load](docs/screenshots/pro-landscape-1.png) |
 
-Open the [gallery](docs/screenshots/index.html) for larger, captioned versions.
+Open the [gallery](docs/screenshots/index.html) for all seven captioned
+shots, including the drawer-open layouts and mid-scramble frames.
 
 ---
 
