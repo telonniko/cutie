@@ -1,6 +1,0 @@
-{
-  "name": "cutie-rubiks-cube",
-  "version": "1.0.0",
-  "description": "A single-file, client-side 3D Rubik's Cube solver with cubejs-powered solving.",
-  "type": "commonjs"
-}
