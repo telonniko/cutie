@@ -444,9 +444,8 @@ focus); turn/step/scramble/solve keys are ignored while `busy`, but `C`, `1`/
 440×795 ×3) with step badges, status dots, captions and hover effects.
 
 The shots depict the **current build** and are captured with `agent-browser`
-(§9), in gallery order **desktop → landscape → portrait**: desktop — after
-load with the hint dismissed (drawer open, banner in view, footer-log
-placeholder); landscape — after the first interaction (banner auto-hidden,
+(§9), in gallery order **desktop → landscape → portrait**: desktop — initial
+load (hint pill up, drawer open, banner in view, footer-log placeholder); landscape — after the first interaction (banner auto-hidden,
 drawer open with the One/Two strip, right-docked vertical log), control panel
 via the “Two” segment, mid-scramble (two-column right log at 15/20), and
 solved (the 20-move cubejs solution at 20/20); portrait — initial load (closed
