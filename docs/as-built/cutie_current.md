@@ -458,18 +458,22 @@ focus); turn/step/scramble/solve keys are ignored while `busy`, but `C`, `1`/
 **seven iPhone Pro Max screenshots** (portrait 440×795 ×3, landscape 832×330
 ×4) with step badges, status dots, captions and hover effects.
 
-**The shots depict the pre-rewrite build** (old banner/credit line, the
-unified binder-tab drawer, the right-docked vertical log band). They are kept
-as a **historical** gallery; their captions describe that UI, not the current
-one. Regenerating them against the current build needs no repo tooling at all
-— `agent-browser` can capture the live app at any viewport (§9).
+The shots depict the **current build** and were re-captured with
+`agent-browser` (§9): **portrait** — initial load (closed drawer with its
+three-arrow tab, hint pill, footer-log placeholder), drawer open (both panels
+stacked), mid-scramble (footer log at 11/22, amber current step);
+**landscape** — initial load (drawer open with the One/Two strip, right-docked
+vertical log), control panel via the “Two” segment (banner auto-hidden),
+mid-scramble (two-column right log at 15/20), and solved (the 20-move cubejs
+solution at 20/20). Captions and alt text describe this UI; regenerate them
+anytime with `agent-browser` — no repo tooling needed.
 
 ---
 
 ## 11. README.md
 
 The project-root `README.md` documents the **current** build: title and intro
-(credit "by Qwen4-35B-3AB"), the historical screenshot table + gallery link
+(credit "by Qwen4-35B-3AB"), the screenshot table + gallery link
 (§10), how to run (double-click `index.html`), how to play (scramble, hand
 turns, solve, cursor walk / log-button seeking, reset, speed slider), an
 interface tour (banner auto-hide below 720px; drawer with its 650px width rule

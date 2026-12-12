@@ -14,8 +14,9 @@ Everything runs locally: no backend, no build step. Just open `index.html`.
 
 ## Screenshots
 
-A historical gallery — the seven shots show the **pre-rewrite** build of the
-app on an iPhone Pro Max, portrait (440×795) and landscape (832×330):
+Seven shots of the app on an iPhone Pro Max viewport — portrait (440×795)
+and landscape (832×330) — captured with the `agent-browser` tool against the
+current build:
 
 | Portrait (440×795) | Landscape (832×330) |
 |:--:|:--:|
