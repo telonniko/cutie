@@ -35,7 +35,7 @@ document describes it section by section, as built.
   between the `// === CUBE:START ===` / `// === CUBE:END ===` sentinels and
   attaches `globalThis.CutieCore`. The module script reads it as
   `const CORE = globalThis.CutieCore`. All DOM/three.js code lives outside the
-  sentinels so the core stays extractable for unit tests (§3).
+  sentinels so the core stays extractable (§3).
 
 ---
 
@@ -418,12 +418,8 @@ focus); turn/step/scramble/solve keys are ignored while `busy`, but `C`, `1`/
 
 ---
 
-## 9. Testing & Screenshots
+## 9. Screenshots
 
-- **The app ships no test suite and no screenshot harness**, and exposes **no
-  test hook** — no global bridge object for headless driving: the repository
-  has no `tests/` or `tools/` directories, and `package.json` carries only
-  name / version / description.
 - **Screenshots** are captured with the **agent-browser** tool: it opens the
   app directly (`file:///…/index.html` works — CDN scripts and the import map
   load fine from `file://`), drives the real UI (click Scramble, turn faces,
@@ -432,8 +428,6 @@ focus); turn/step/scramble/solve keys are ignored while `busy`, but `C`, `1`/
   scripts go in git-ignored `tmp/`, test screenshots in `tmp/screenshots/`
   (neither is checked in). The only tracked images are the gallery shots in
   `docs/screenshots/` (§10).
-- If a test suite is ever added, the `CUBE:START`/`CUBE:END` sentinels (§3)
-  make the core extractable into Node.
 
 ---
 
@@ -474,7 +468,7 @@ JS).
 ## 12. Key Implementation Notes
 
 - **Single file**: the entire app is `index.html` — HTML + embedded CSS + two
-  embedded scripts (classic core + ES-module app). No build step, no bundler.
+  embedded scripts (classic core + ES-module app).
 - **Import map, not `window.THREE`**: three.js and its addons load as ES
   modules through the import map; the core is a classic script exposing
   `CutieCore`.

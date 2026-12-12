@@ -8,7 +8,7 @@ scramble and turn it by hand, and then uses
 and animate the exact sequence of moves that solves it — step by step, on
 screen.
 
-Everything runs locally: no backend, no build step. Just open `index.html`.
+Everything runs locally: no backend. Just open `index.html`.
 
 ---
 
@@ -31,7 +31,7 @@ Open the [gallery](docs/screenshots/index.html) for all eight captioned shots.
 Double-click `index.html` in your file manager and open it in a modern browser
 (Chrome, Edge, Firefox, or Safari). That's all you need — Three.js, cubejs and
 Tailwind load from CDNs, and every feature (scramble, solve, step, reset) runs
-locally with no server and no build step.
+locally with no server.
 
 ---
 
@@ -112,7 +112,7 @@ solver answer longer than the cap is reported as "Unable to solve".
 ## How it works
 
 - **Single file**: the entire app is `index.html` — HTML + embedded CSS +
-  embedded JS. No framework, no build step.
+  embedded JS. No framework.
 - **Three.js r187** loads as ES modules through an import map (including the
   official `OrbitControls` and `RoundedBoxGeometry` addons); the WebGL
   renderer is transparent so the page's CSS gradient shows through.
@@ -130,5 +130,4 @@ solver answer longer than the cap is reported as "Unable to solve".
 
 ## Tech
 
-Three.js · cubejs · Tailwind CSS · vanilla JavaScript — no framework, no
-build step.
+Three.js · cubejs · Tailwind CSS · vanilla JavaScript — no framework.
