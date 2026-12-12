@@ -14,15 +14,15 @@ Everything runs locally: no backend, no build step. Just open `index.html`.
 
 ## Screenshots
 
-Seven shots of the app on an iPhone Pro Max viewport — portrait (440×795)
-and landscape (832×330) — captured with the `agent-browser` tool against the
-current build:
+Eight shots of the app — desktop (1024×768) plus the iPhone Pro Max viewports,
+portrait (440×795) and landscape (832×330) — captured with the `agent-browser`
+tool:
 
 | Portrait (440×795) | Landscape (832×330) |
 |:--:|:--:|
-| ![Portrait — initial load](docs/screenshots/pro-portrait-1.png) | ![Landscape — initial load](docs/screenshots/pro-landscape-1.png) |
+| ![Portrait — initial load](docs/screenshots/pro-portrait-1.png) | ![Landscape — after first interaction](docs/screenshots/pro-landscape-1.png) |
 
-Open the [gallery](docs/screenshots/index.html) for all seven captioned shots.
+Open the [gallery](docs/screenshots/index.html) for all eight captioned shots.
 
 ---
 

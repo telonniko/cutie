@@ -440,18 +440,20 @@ focus); turn/step/scramble/solve keys are ignored while `busy`, but `C`, `1`/
 ## 10. Screenshot Gallery (`docs/screenshots/`)
 
 `docs/screenshots/index.html` is a standalone branded gallery page showing
-**seven iPhone Pro Max screenshots** (portrait 440×795 ×3, landscape 832×330
-×4) with step badges, status dots, captions and hover effects.
+**eight screenshots** (desktop 1024×768 ×1, landscape 832×330 ×4, portrait
+440×795 ×3) with step badges, status dots, captions and hover effects.
 
-The shots depict the **current build** and are captured with
-`agent-browser` (§9): **portrait** — initial load (closed drawer with its
-three-arrow tab, hint pill, footer-log placeholder), drawer open (both panels
-stacked), mid-scramble (footer log at 11/22, amber current step);
-**landscape** — initial load (drawer open with the One/Two strip, right-docked
-vertical log), control panel via the “Two” segment (banner auto-hidden),
-mid-scramble (two-column right log at 15/20), and solved (the 20-move cubejs
-solution at 20/20). Captions and alt text describe this UI; regenerate them
-anytime with `agent-browser` — no repo tooling needed.
+The shots depict the **current build** and are captured with `agent-browser`
+(§9), in gallery order **desktop → landscape → portrait**: desktop — after
+load with the hint dismissed (drawer open, banner in view, footer-log
+placeholder); landscape — after the first interaction (banner auto-hidden,
+drawer open with the One/Two strip, right-docked vertical log), control panel
+via the “Two” segment, mid-scramble (two-column right log at 15/20), and
+solved (the 20-move cubejs solution at 20/20); portrait — initial load (closed
+drawer with its three-arrow tab, hint pill, footer-log placeholder), drawer
+open (both panels stacked), mid-scramble (footer log at 11/22, amber current
+step). Captions and alt text describe this UI; regenerate them anytime with
+`agent-browser` — no repo tooling needed.
 
 ---
 
