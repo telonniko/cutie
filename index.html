@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kubic — Interactive 3D Rubik's Cube</title>
+<title>Cutie — Interactive 3D Rubik's Cube</title>
 
 <!-- Tailwind CSS v4 (browser Play CDN) -->
 <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
@@ -221,7 +221,7 @@
         <span class="w-[9px] h-[9px] rounded-[2.5px] bg-[#22c55e]"></span><span class="w-[9px] h-[9px] rounded-[2.5px] bg-[#f2f2f2]"></span><span class="w-[9px] h-[9px] rounded-[2.5px] bg-[#f97316]"></span>
         <span class="w-[9px] h-[9px] rounded-[2.5px] bg-[#ef4444]"></span><span class="w-[9px] h-[9px] rounded-[2.5px] bg-[#f2f2f2]"></span><span class="w-[9px] h-[9px] rounded-[2.5px] bg-[#22c55e]"></span>
       </div>
-      <span class="text-xl font-bold tracking-tight text-slate-100 leading-none whitespace-nowrap">Kubic</span>
+      <span class="text-xl font-bold tracking-tight text-slate-100 leading-none whitespace-nowrap">Cutie</span>
       <span class="w-px h-6 bg-white/10"></span>
       <span class="text-xs text-slate-400 whitespace-nowrap">by Qwen4-35B-3AB</span>
 
@@ -350,7 +350,7 @@
 </div>
 
 <!-- ================================================================
-     Kubic core — pure logic (no DOM / no three.js), extractable and
+     Cutie core — pure logic (no DOM / no three.js), extractable and
      unit-testable in Node between the markers below.
      ================================================================ -->
 <script>
@@ -519,7 +519,7 @@
     return String(sol).trim().split(/\s+/).filter(Boolean);
   }
 
-  global.KubicCore = {
+  global.CutieCore = {
     FACE_ORDER: FACE_ORDER,
     SOLVED_FACELETS: SOLVED_FACELETS,
     FACE_COLORS: FACE_COLORS,
@@ -545,7 +545,7 @@
 </script>
 
 <!-- ================================================================
-     Kubic app — three.js scene, layout, controls (DOM code lives
+     Cutie app — three.js scene, layout, controls (DOM code lives
      OUTSIDE the CUBE:START/END markers).
      ================================================================ -->
 <script type="module">
@@ -553,7 +553,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-const CORE = globalThis.KubicCore;
+const CORE = globalThis.CutieCore;
 const $ = (id) => document.getElementById(id);
 
 const stage = $('stage'), tooSmall = $('tooSmall'), tooSmallMsg = $('tooSmallMsg');
