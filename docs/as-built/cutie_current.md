@@ -343,7 +343,7 @@ columns):
 | **Scramble** | Random 18–24 move scramble, no two consecutive same-face, animated. Clears the log first. |
 | **Solve** | Clear the log, then compute the solution via cubejs from the cube's current state and animate it step-by-step. |
 | **← Step** | Step the current position back one move (animate the inverse); the move stays in the log to replay. **Disabled at the start of the log** (cursor 0, nothing applied to undo). |
-| **Step →** | Advance the current step one move (replay the next move in the log) and stop. **Disabled at the end of the log** (cursor == log length, nothing future to replay). |
+
 | **Reset** | Instantly return to solved, clear the log. |
 
 The two step buttons **grey out (and stop accepting clicks) when there is no move

@@ -15,5 +15,5 @@ Icon\?
 node_modules/
 
 # temporary test artifacts (screenshots, etc.) — the whole tmp/ tree is ignored
-/tmp/
+tmp/
 
