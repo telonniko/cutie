@@ -4,19 +4,10 @@ Cutie is a complete, single-file HTML application (`index.html`) that renders a
 3D, interactive 3×3×3 Rubik's Cube simulation in the browser. It runs 100%
 client-side with no external backend; every library is loaded from a CDN.
 
-This document describes the **current build** (commit `d9487ed`, "incorporates
-changes from another build of the same app"), which replaced the previous
-Cutie implementation wholesale: the old absolute-positioned "chrome bands /
-empty-rectangle canvas" layout, the unified binder-tab drawer, the right-docked
-Move Log band and the `window.__RUBIKS__` test hook are **gone**. The current
-build is a straightforward **flex-column layout** (banner / middle row /
+The app is a straightforward **flex-column layout** (banner / middle row /
 footer) with an official `OrbitControls`, a `cubejs` `Cube` instance as the
-single source of truth, and a pure-logic core exposed as `CutieCore`.
-
-> **No test suite or screenshot harness exists in this build.** The
-> pre-rewrite `tests/` and `tools/` were deleted as stale artifacts (§9). The
-> screenshot gallery in `docs/screenshots/` still shows the pre-rewrite UI and
-> is kept as history (§10).
+single source of truth, and a pure-logic core exposed as `CutieCore`. This
+document describes it section by section, as built.
 
 ---
 
@@ -39,7 +30,7 @@ single source of truth, and a pure-logic core exposed as `CutieCore`.
   The app script is `type="module"` and imports `three`,
   `three/addons/controls/OrbitControls.js` and
   `three/addons/geometries/RoundedBoxGeometry.js`. There is **no
-  `window.THREE` re-export** anymore.
+  `window.THREE` re-export**.
 - **CutieCore** — the pure-logic cube core — is a separate classic `<script>`
   between the `// === CUBE:START ===` / `// === CUBE:END ===` sentinels and
   attaches `globalThis.CutieCore`. The module script reads it as
@@ -73,7 +64,7 @@ single source of truth, and a pure-logic core exposed as `CutieCore`.
 - The WebGL canvas fills `#viewport3d` exactly (`renderer.setSize` from the
   element's client box via a `ResizeObserver` on it, pixel ratio capped at
   `min(devicePixelRatio, 2)`); the cube is centered in that viewport by the
-  camera target. There is **no empty-rectangle band math** anymore — the flex
+  camera target. There is **no empty-rectangle band math** — the flex
   layout *is* the band math: shrinking/hiding a panel simply gives the viewport
   more room.
 - **Minimum-viewport guard**: below **390×316** (`MIN_W`/`MIN_H`) the stage is
@@ -346,8 +337,8 @@ layout 300ms later.
 2. The pivot rotates by `moveAngleRad(face, turns)` with an **easeInOutQuad**
    easing over `dur = max(60, BASE_TURN_MS / speed)` ms
    (`BASE_TURN_MS = 320`; the speed slider scales all durations). **Quarter,
-   prime and half turns all take the same duration** — the old
-   `DOUBLE_PENALTY` / `PACE` constants are gone.
+   prime and half turns all take the same duration** — there is no
+   half-turn penalty and no per-mode pacing constant.
 3. On completion `snapMeshes(true)` re-attaches every mesh to `cubeGroup` and
    writes **exact** grid-snapped positions and quaternions (axis-angle
    premultiplied + normalized) — **zero floating-point drift**.
@@ -427,28 +418,22 @@ focus); turn/step/scramble/solve keys are ignored while `busy`, but `C`, `1`/
 
 ---
 
-## 9. Testing & Screenshots — current state
+## 9. Testing & Screenshots
 
-- **No test suite and no screenshot harness exist in this build.** The
-  pre-rewrite `tests/` suites and the `tools/render-screenshot.js` harness
-  (both dependent on the removed `window.__RUBIKS__` hook and the old
-  `CubeCore` API) were **deleted as stale artifacts**, together with the
-  `package.json` scripts and devDependencies (`cubejs`, `playwright`, `serve`)
-  that only existed to support them — `package.json` now carries just name /
-  version / description.
-- The app exposes **no test hook** — no `window.__RUBIKS__` or equivalent
-  bridge.
+- **The app ships no test suite and no screenshot harness**, and exposes **no
+  test hook** — no global bridge object for headless driving: the repository
+  has no `tests/` or `tools/` directories, and `package.json` carries only
+  name / version / description.
 - **Screenshots** are captured with the **agent-browser** tool: it opens the
   app directly (`file:///…/index.html` works — CDN scripts and the import map
   load fine from `file://`), drives the real UI (click Scramble, turn faces,
-  resize) and takes native screenshots at any size. No Playwright /
-  ImageMagick pipeline is needed.
+  resize) and takes native screenshots at any size.
 - Scratch artifacts follow the project convention (`AGENTS.md`): temporary
   scripts go in git-ignored `tmp/`, test screenshots in `tmp/screenshots/`
   (neither is checked in). The only tracked images are the gallery shots in
   `docs/screenshots/` (§10).
 - If a test suite is ever added, the `CUBE:START`/`CUBE:END` sentinels (§3)
-  still make the core extractable into Node.
+  make the core extractable into Node.
 
 ---
 
@@ -458,7 +443,7 @@ focus); turn/step/scramble/solve keys are ignored while `busy`, but `C`, `1`/
 **seven iPhone Pro Max screenshots** (portrait 440×795 ×3, landscape 832×330
 ×4) with step badges, status dots, captions and hover effects.
 
-The shots depict the **current build** and were re-captured with
+The shots depict the **current build** and are captured with
 `agent-browser` (§9): **portrait** — initial load (closed drawer with its
 three-arrow tab, hint pill, footer-log placeholder), drawer open (both panels
 stacked), mid-scramble (footer log at 11/22, amber current step);
@@ -492,7 +477,7 @@ JS).
 - **Import map, not `window.THREE`**: three.js and its addons load as ES
   modules through the import map; the core is a classic script exposing
   `CutieCore`.
-- **Flex layout replaces band math**: banner (50px) / middle row (drawer |
+- **Flex layout, not band math**: banner (50px) / middle row (drawer |
   viewport | right log) / footer log; the canvas fills the viewport element
   and a `ResizeObserver` keeps the renderer in sync. Height thresholds: 720
   (banner auto-hide), 650 (footer vs right log), 520 (drawer One/Two tabs);
