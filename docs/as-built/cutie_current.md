@@ -13,11 +13,10 @@ build is a straightforward **flex-column layout** (banner / middle row /
 footer) with an official `OrbitControls`, a `cubejs` `Cube` instance as the
 single source of truth, and a pure-logic core exposed as `CutieCore`.
 
-> **Stale artifacts.** Everything under `tests/` and `tools/render-screenshot.js`
-> was written against the *pre-rewrite* build (they reference `__RUBIKS__`,
-> `sandbox.CubeCore`, the old 750/660/636px thresholds and the 36-move cap) and
-> does not match this build — see §9. The screenshot gallery in
-> `docs/screenshots/` likewise shows the pre-rewrite UI (§10).
+> **No test suite or screenshot harness exists in this build.** The
+> pre-rewrite `tests/` and `tools/` were deleted as stale artifacts (§9). The
+> screenshot gallery in `docs/screenshots/` still shows the pre-rewrite UI and
+> is kept as history (§10).
 
 ---
 
@@ -26,8 +25,7 @@ single source of truth, and a pure-logic core exposed as `CutieCore`.
 - **Tailwind CSS** v4 via the browser **Play CDN** build
   (`@tailwindcss/browser@4`).
 - **cubejs** v1.1.0 via two classic `<script>` tags (`lib/cube.js` +
-  `lib/solve.js`) that attach `window.Cube`. `package.json` also pins
-  `cubejs@^1.1.0` as a devDependency for the Node tests.
+  `lib/solve.js`) that attach `window.Cube`.
 - **Three.js r187** as an **ES module** via an **import map**:
 
   ```html
@@ -46,7 +44,7 @@ single source of truth, and a pure-logic core exposed as `CutieCore`.
   between the `// === CUBE:START ===` / `// === CUBE:END ===` sentinels and
   attaches `globalThis.CutieCore`. The module script reads it as
   `const CORE = globalThis.CutieCore`. All DOM/three.js code lives outside the
-  sentinels so the core stays extractable for Node unit tests (§3, §9).
+  sentinels so the core stays extractable for unit tests (§3).
 
 ---
 
@@ -129,7 +127,7 @@ It has **no DOM and no three.js dependencies** and is exposed as
 - `faceletsToCubies(str)` / `cubiesToFacelets(cubies)` — convert between the
   facelet string and the visual model.
 - `applyMoveToCubies(cubies, tok)` — applies a move to the visual model in
-  pure logic (mirrors the 3D animation; used for parity testing).
+  pure logic (mirrors the 3D animation — available for parity checks).
 - `genScramble(rand)` — **18–24 moves**, no two consecutive same face,
   modifiers `''` / `'` / `2`.
 - `solveFacelets(str)` — delegates to cubejs: lazily calls
@@ -429,42 +427,28 @@ focus); turn/step/scramble/solve keys are ignored while `busy`, but `C`, `1`/
 
 ---
 
-## 9. Testing & Screenshot Tooling — current status
+## 9. Testing & Screenshots — current state
 
-**The current build exposes no `window.__RUBIKS__` hook** (the old capture/
-sync bridge is gone), and everything under `tests/` plus
-`tools/render-screenshot.js` targets the **pre-rewrite** build:
-
-- `tests/cube-core-test.js` / `tests/cursor-test.js` extract between the
-  sentinels but read `sandbox.CubeCore`; the core is now `CutieCore` with a
-  different API (facelet-string cubie model instead of `buildCubies`/
-  `applyMove`), so both fail as-is.
-- The Playwright suites (`drawers-test`, `drawer-mode-test`, `log-dock-test`,
-  `panel-center-test`, `min-viewport-test`, `banner-hide-test`,
-  `step-buttons-test`, `move-limits-test`, `press-test`, `click-test`) assert
-  the old UI: the unified binder-tab drawer and its 750px threshold, the
-  660/636px right-docked log band, `MAX_MOVES = 36`, `__RUBIKS__.drawerState/
-  canvasBands/waitUntilIdle`, etc. None of those exist now.
-- `tools/render-screenshot.js` drives `__RUBIKS__.renderFrame/setPixelRatio/
-  setCamera/syncLog/waitUntilIdle` and composites with ImageMagick — also
-  broken against this build.
-- `package.json` still lists npm scripts for all of the above
-  (`verify`, `verify:cursor`, `test:drawer`, `test:drawermode`, `test:logdock`,
-  `test:step`, `test:minviewport`, `test:bannerhide`, `screenshot`); they are
-  placeholders until the suites are rewritten for the current build.
-
-**Screenshots no longer need that harness.** The `agent-browser` tool can
-open the app directly (`file:///…/index.html` works — CDN scripts and the
-import map load fine from `file://`), drive the real UI (click Scramble, turn
-faces, resize the tab/viewport) and take native screenshots at any size. The
-Playwright + ImageMagick pipeline in `tools/render-screenshot.js` is therefore
-**no longer required** for captures; it is kept only as historical tooling
-until/unless it is ported to the new build.
-
-Scratch artifacts follow the project convention (`AGENTS.md`): temporary
-scripts go in git-ignored `tmp/`, test screenshots in `tmp/screenshots/`
-(neither is checked in). The only tracked images are the gallery shots in
-`docs/screenshots/` (§10).
+- **No test suite and no screenshot harness exist in this build.** The
+  pre-rewrite `tests/` suites and the `tools/render-screenshot.js` harness
+  (both dependent on the removed `window.__RUBIKS__` hook and the old
+  `CubeCore` API) were **deleted as stale artifacts**, together with the
+  `package.json` scripts and devDependencies (`cubejs`, `playwright`, `serve`)
+  that only existed to support them — `package.json` now carries just name /
+  version / description.
+- The app exposes **no test hook** — no `window.__RUBIKS__` or equivalent
+  bridge.
+- **Screenshots** are captured with the **agent-browser** tool: it opens the
+  app directly (`file:///…/index.html` works — CDN scripts and the import map
+  load fine from `file://`), drives the real UI (click Scramble, turn faces,
+  resize) and takes native screenshots at any size. No Playwright /
+  ImageMagick pipeline is needed.
+- Scratch artifacts follow the project convention (`AGENTS.md`): temporary
+  scripts go in git-ignored `tmp/`, test screenshots in `tmp/screenshots/`
+  (neither is checked in). The only tracked images are the gallery shots in
+  `docs/screenshots/` (§10).
+- If a test suite is ever added, the `CUBE:START`/`CUBE:END` sentinels (§3)
+  still make the core extractable into Node.
 
 ---
 
@@ -474,23 +458,26 @@ scripts go in git-ignored `tmp/`, test screenshots in `tmp/screenshots/`
 **seven iPhone Pro Max screenshots** (portrait 440×795 ×3, landscape 832×330
 ×4) with step badges, status dots, captions and hover effects.
 
-**These shots depict the pre-rewrite build** (old banner/credit line, the
-unified binder-tab drawer, the right-docked vertical log band, 36-move era
-UI). They are kept as a historical gallery; their captions describe that UI,
-not the current one. Regenerating them against the current build no longer
-needs the Playwright harness — `agent-browser` can capture the live app at any
-viewport (§9).
+**The shots depict the pre-rewrite build** (old banner/credit line, the
+unified binder-tab drawer, the right-docked vertical log band). They are kept
+as a **historical** gallery; their captions describe that UI, not the current
+one. Regenerating them against the current build needs no repo tooling at all
+— `agent-browser` can capture the live app at any viewport (§9).
 
 ---
 
 ## 11. README.md
 
-The project-root `README.md` still documents the **pre-rewrite** Cutie (old
-UI description, old credit "qwen3.8:27b-mlx-4bit", the old gallery captions).
-It needs a rewrite pass to match the current build (new credit line
-"by Qwen4-35B-3AB", flex layout, 44-move cap, `Alt+S` solve, log-button
-seeking, debug vp display, etc.). Until then, treat this document as the
-authoritative as-built description.
+The project-root `README.md` documents the **current** build: title and intro
+(credit "by Qwen4-35B-3AB"), the historical screenshot table + gallery link
+(§10), how to run (double-click `index.html`), how to play (scramble, hand
+turns, solve, cursor walk / log-button seeking, reset, speed slider), an
+interface tour (banner auto-hide below 720px; drawer with its 650px width rule
+and 520px One/Two tabs; footer vs right-docked Move Log at 650px; the 44-move
+cap; debug vp display; the 390×316 minimum viewport), a keyboard shortcuts
+table, move notation and the cap's refusal toasts, a how-it-works section and
+a tech list (Three.js r187 via import map, cubejs v1.1.0, Tailwind v4, vanilla
+JS).
 
 ---
 
