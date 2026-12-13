@@ -84,6 +84,18 @@
   }
   .hint-panel.hint-hidden { opacity: 0; }
 
+  /* help overlay (? / H): font scales with the viewport like the hint
+     toaster; rows are a key/description grid that wraps instead of
+     scrolling horizontally */
+  #helpPanel { font-size: clamp(12px, 2.6vw, 16px); }
+  .help-row { display: grid; grid-template-columns: auto 1fr; gap: 0.15em 0.9em; align-items: baseline; }
+  .help-key {
+    white-space: nowrap;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.92em; color: #fbbf24;
+  }
+  .help-desc { min-width: 0; overflow-wrap: anywhere; color: #c6cddc; }
+
   /* toast — transient message (e.g. max moves reached), centered over the 3D viewport */
   #toast {
     position: absolute;
@@ -202,6 +214,8 @@
   .ctl-green:not(:disabled):active { background-color: #2bad6a; }
   .ctl-danger:not(:disabled):hover { background-color: #f55c5c; }
   .ctl-danger:not(:disabled):active { background-color: #d93737; }
+  .ctl-violet:not(:disabled):hover { background-color: #8b5cf6; }
+  .ctl-violet:not(:disabled):active { background-color: #6d28d9; }
 
   #viewport3d canvas { display: block; }
 </style>
@@ -214,7 +228,7 @@
 
   <!-- top banner (fixed 50px) -->
   <div id="bannerWrap" class="shrink-0 overflow-hidden">
-    <header class="h-[50px] bg-[rgba(13,16,24,0.55)] backdrop-blur-[12px] border-b border-white/[0.07] flex items-center gap-3 px-4 text-[#e7eaf2]">
+    <header class="relative h-[50px] bg-[rgba(13,16,24,0.55)] backdrop-blur-[12px] border-b border-white/[0.07] flex items-center gap-3 px-4 text-[#e7eaf2]">
       <!-- 3x3 glyph logo -->
       <div class="grid grid-cols-3 gap-[2px] shrink-0" aria-hidden="true">
         <span class="w-[9px] h-[9px] rounded-[2.5px] bg-[#f2f2f2]"></span><span class="w-[9px] h-[9px] rounded-[2.5px] bg-[#fbbf24]"></span><span class="w-[9px] h-[9px] rounded-[2.5px] bg-[#3b82f6]"></span>
@@ -223,10 +237,14 @@
       </div>
       <span class="text-xl font-bold tracking-tight text-slate-100 leading-none whitespace-nowrap">Cutie</span>
       <span class="w-px h-6 bg-white/10"></span>
-      <span class="text-xs text-slate-400 whitespace-nowrap">by Qwen4-35B-3AB</span>
+      <span class="text-xs text-slate-400 whitespace-nowrap">by Qwen4-35B-A3B</span>
 
-      <!-- right side: status pill (status + divider + move count) -->
-      <div class="ml-auto flex items-center gap-2 bg-[rgba(13,16,24,0.72)] backdrop-blur-[10px] border border-white/[0.08] rounded-full px-3 py-[5px] whitespace-nowrap">
+      <!-- right side: status pill (status + divider + move count).
+           Absolutely positioned so it stays right-anchored (normal px-4 gap);
+           when the content grows (e.g. "Scrambling..." + 2-digit moves) it
+           expands leftward and overlays the credit text instead of
+           overflowing off-screen on narrow viewports. -->
+      <div class="absolute right-4 top-1/2 -translate-y-1/2 z-10 flex items-center gap-2 bg-[rgba(13,16,24,0.72)] backdrop-blur-[10px] border border-white/[0.08] rounded-full px-3 py-[5px] whitespace-nowrap">
         <span id="statusDot" class="w-2.5 h-2.5 rounded-full flex-none bg-[#4ade80]"></span>
         <span id="statusText" class="text-[0.78rem] font-semibold text-white">Solved</span>
         <span class="w-px h-4 bg-white/[0.12] flex-none"></span>
@@ -242,7 +260,7 @@
   <div id="middleRow" class="flex-1 flex min-h-0">
 
     <!-- left panel: control drawer + "Control Panel" tab -->
-    <div id="leftPanel" class="shrink-0 flex items-center pl-0">
+    <div id="leftPanel" class="shrink-0 flex items-center pl-0 relative z-10">
       <div id="drawer" class="w-[192px] max-h-[calc(100%-16px)] overflow-y-auto bg-[rgba(15,18,26,0.82)] backdrop-blur-[14px] border border-white/[0.08] border-l-0 rounded-r-[14px] p-[10px] flex flex-col gap-2 text-[#e7eaf2]">
 
         <!-- Section 1: face keys -->
@@ -274,17 +292,20 @@
               <button id="btnStepBack" class="ctl h-9 px-2 rounded-[14px] border border-white/[0.14] bg-[#1c2333] text-[0.72rem] font-bold text-[#8a93a8] whitespace-nowrap">&larr; Step</button>
               <button id="btnStepFwd"  class="ctl h-9 px-2 rounded-[14px] border border-white/[0.14] bg-[#1c2333] text-[0.72rem] font-bold text-[#8a93a8] whitespace-nowrap">Step &rarr;</button>
             </div>
-            <button id="btnReset" class="ctl ctl-danger h-[38px] px-2 rounded-[14px] border border-white/[0.14] bg-[#ef4444] text-[0.72rem] font-bold text-white whitespace-nowrap">Reset</button>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnReset" class="ctl ctl-danger h-[38px] px-2 rounded-[14px] border border-white/[0.14] bg-[#ef4444] text-[0.72rem] font-bold text-white whitespace-nowrap">Reset</button>
+              <button id="btnHelp" class="ctl ctl-violet h-[38px] px-2 rounded-[14px] border border-white/[0.14] bg-[#7c3aed] text-[0.72rem] font-bold text-white whitespace-nowrap">🛟 Help</button>
+            </div>
           </div>
         </section>
 
         <!-- low-height (viewport h < 520px) tab strip: connected segmented
-             control switching between the two drawer panels — "One" face keys
-             (default), "Two" controls. Hidden in tall viewports, where both
+             control switching between the two drawer panels — "One" face keys,
+             "Two" controls (default). Hidden in tall viewports, where both
              panels show stacked. -->
         <div id="drawerTabStrip" class="hidden flex-none flex seg-ctl">
-          <button id="panelTab1" type="button" class="ptab ptab-left active">One</button>
-          <button id="panelTab2" type="button" class="ptab ptab-right">Two</button>
+          <button id="panelTab1" type="button" class="ptab ptab-left">One</button>
+          <button id="panelTab2" type="button" class="ptab ptab-right active">Two</button>
         </div>
       </div>
 
@@ -341,6 +362,46 @@
       <div id="footerLog" class="flex flex-wrap gap-x-1 gap-y-[3px] items-center justify-center overflow-y-auto min-h-0"></div>
     </div>
   </footer>
+
+  <!-- help overlay (? / H): modal list of shortcuts, centered in the stage;
+       vertical scroll only (no horizontal scroll); translucent like the hint -->
+  <div id="helpOverlay" class="hidden absolute inset-0 z-40 flex items-center justify-center p-4 bg-[rgba(10,15,26,0.5)]"
+       role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+    <div id="helpPanel" class="w-full max-w-[560px] max-h-full overflow-y-auto overflow-x-hidden rounded-[14px] border border-white/[0.14] bg-[rgba(13,16,24,0.85)] p-4 text-[#e7eaf2] shadow-[0_10px_30px_rgba(0,0,0,0.35)]">
+      <div class="flex items-center justify-between gap-3 pb-2 mb-3 border-b border-white/[0.08]">
+        <h2 class="text-[1.05em] font-bold uppercase tracking-[0.1em]">Keyboard shortcuts</h2>
+        <button id="helpClose" type="button" aria-label="Close help"
+                class="ctl flex-none h-7 w-7 rounded-[9px] border border-white/[0.12] bg-[#1c2333] font-bold text-[#8a93a8] hover:bg-[#252e40]">&times;</button>
+      </div>
+      <div class="flex flex-col gap-3">
+        <section class="flex flex-col gap-1">
+          <h3 class="text-[0.72em] font-bold uppercase tracking-[0.12em] text-[#9aa3b8]">Cube moves</h3>
+          <div class="help-row"><span class="help-key">U D L R F B</span><span class="help-desc">Turn that face clockwise</span></div>
+          <div class="help-row"><span class="help-key">Shift + key</span><span class="help-desc">Turn that face counter-clockwise</span></div>
+          <div class="help-row"><span class="help-key">Alt + key</span><span class="help-desc">Turn that face 180&deg;</span></div>
+        </section>
+        <section class="flex flex-col gap-1">
+          <h3 class="text-[0.72em] font-bold uppercase tracking-[0.12em] text-[#9aa3b8]">Controls</h3>
+          <div class="help-row"><span class="help-key">S</span><span class="help-desc">Scramble</span></div>
+          <div class="help-row"><span class="help-key">Alt + S</span><span class="help-desc">Solve</span></div>
+          <div class="help-row"><span class="help-key">0</span><span class="help-desc">Reset</span></div>
+          <div class="help-row"><span class="help-key">&larr; / &rarr;</span><span class="help-desc">Step backward / forward</span></div>
+        </section>
+        <section class="flex flex-col gap-1">
+          <h3 class="text-[0.72em] font-bold uppercase tracking-[0.12em] text-[#9aa3b8]">Panels</h3>
+          <div class="help-row"><span class="help-key">C</span><span class="help-desc">Toggle the control drawer</span></div>
+          <div class="help-row"><span class="help-key">1 / 2</span><span class="help-desc">Toggle the drawer; in short viewports also select the shown panel (same key twice in a row closes it)</span></div>
+          <div class="help-row"><span class="help-key">? / H</span><span class="help-desc">Toggle this help</span></div>
+        </section>
+        <section class="flex flex-col gap-1">
+          <h3 class="text-[0.72em] font-bold uppercase tracking-[0.12em] text-[#9aa3b8]">Display</h3>
+          <div class="help-row"><span class="help-key">K</span><span class="help-desc">Toggle the top banner</span></div>
+          <div class="help-row"><span class="help-key">V</span><span class="help-desc">Toggle the viewport size readout (debug)</span></div>
+        </section>
+      </div>
+      <p class="mt-3 text-[0.72em] text-[#5b6a82]">Press ? or H again, or Esc, to close.</p>
+    </div>
+  </div>
 </div>
 
 <!-- ============ viewport-too-small message ============ -->
@@ -576,14 +637,43 @@ const BASE_TURN_MS = 320;
 // Max moves allowed in the log / applied steps — change here to retune
 const MAX_MOVES = 44;
 
+// Debug hook for screenshots: ?screenshot_debug=<1-based step> freezes that
+// move of a scramble/solve mid-turn (first frame with t >= 0.5, ~45°) so the
+// pose holds still until a screenshot is taken — no timing races. Bare flag
+// (?screenshot_debug) = step 5. Without the flag nothing changes.
+const DEBUG_FREEZE = (() => {
+  const v = new URLSearchParams(location.search).get('screenshot_debug');
+  if (v === null) return null;
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) && n >= 1 ? n : 5;
+})();
+
 // ---------------- application state ----------------
 let cube = new Cube();                    // cubejs state (source of truth)
 let stateStr = CORE.SOLVED_FACELETS;      // facelet string
 let moveLog = [];                         // array of move tokens
 let cursor = 0;                           // number of logged moves applied
+// Index of the move whose log button is lit amber while its animation is in
+// flight — set BEFORE each animateMove so the highlight always corresponds to
+// the move being animated. null = idle, where the lit button is cursor-1.
+let hl = null;
 let busy = false;
 let speed = 1;
 let bannerDismissed = false;
+// K-key manual override of the top banner: null = follow the auto rule
+// (hidden below 720px height after the first interaction); true/false =
+// the user toggled it and the toggle wins until the next K press
+let bannerManual = null;
+function toggleBanner() {
+  // flip the override from the banner's current visible state; only called
+  // while the stage is visible (above the minimum supported viewport size)
+  bannerManual = !bannerWrap.classList.contains('banner-hidden');
+  bannerWrap.classList.toggle('banner-hidden', bannerManual);
+  // below 342px the banner and the drawer can't fit together: showing the
+  // banner hides the drawer (the reverse — opening the drawer hides the
+  // banner — is in setDrawerHidden and applyLayout)
+  if (!bannerManual && window.innerHeight < DRAWER_SHORT_H) closeDrawer();
+}
 
 const STATUS_COLORS = {
   'Scrambled': '#38bdf8',
@@ -711,7 +801,7 @@ function buildCubeFromFacelets(str) {
 let pivot = null;
 const easeInOutQuad = (t) => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
-function animateMove(token) {
+function animateMove(token, moveIndex = -1) {
   return new Promise((resolve, reject) => {
     try {
       const { face, turns } = CORE.parseMove(token);
@@ -751,6 +841,11 @@ function animateMove(token) {
         try {
           const t = Math.min(1, (now - start) / dur);
           pivot.quaternion.setFromAxisAngle(axisVec, angle * easeInOutQuad(t));
+          // ?screenshot_debug: hold the flagged move mid-turn; the pivot keeps
+          // the frozen quaternion and the promise stays pending by design
+          if (DEBUG_FREEZE !== null && moveIndex === DEBUG_FREEZE - 1 && t >= 0.5) {
+            return;
+          }
           if (t < 1) {
             requestAnimationFrame(frame);
             return;
@@ -781,10 +876,22 @@ function makeLogButton(tok, i) {
   const b = document.createElement('button');
   b.type = 'button';
   b.textContent = tok;
-  b.className = 'logbtn' + (i < cursor ? ' applied' : '') + (i === cursor - 1 ? ' current' : '');
+  b.dataset.i = String(i);
+  const cur = hl !== null ? hl : cursor - 1;
+  b.className = 'logbtn' + (i < cursor ? ' applied' : '') + (i === cur ? ' current' : '');
   b.title = 'Step cursor to this move';
   b.addEventListener('click', () => seekTo(i + 1));
   return b;
+}
+
+// Move the highlight onto move i (0-based) in place — both log layouts —
+// without a full rebuild: relights the amber "current" button AND steps the
+// move-count readout onto the same move (i+1/length), so the counter and the
+// lit button never disagree while a turn is in flight.
+function setHl(i) {
+  hl = i;
+  document.querySelectorAll('.logbtn').forEach((b) => b.classList.toggle('current', Number(b.dataset.i) === i));
+  document.querySelectorAll('.logidx').forEach((el) => (el.innerHTML = (i + 1) + '/' + moveLog.length + ' <b>moves</b>'));
 }
 
 function renderFooterLog() {
@@ -832,7 +939,10 @@ function renderRightLog() {
 function renderLog() {
   renderFooterLog();
   renderRightLog();
-  const idx = moveLog.length === 0 ? '0 <b>moves</b>' : (cursor + '/' + moveLog.length + ' <b>moves</b>');
+  // count = position of the lit move (idle: last applied = cursor; while a
+  // turn is in flight: the in-flight move, set by setHl)
+  const applied = hl !== null ? hl : cursor - 1;
+  const idx = moveLog.length === 0 ? '0 <b>moves</b>' : (applied + 1) + '/' + moveLog.length + ' <b>moves</b>';
   document.querySelectorAll('.logidx').forEach((el) => (el.innerHTML = idx)); // values are numbers, safe
   moveCount.textContent = String(moveLog.length);
   updateControls();
@@ -889,6 +999,7 @@ async function faceMove(face, turns) {
     await animateMove(tok);
     moveLog.push(tok);
     cursor++;
+    hl = null;
     renderLog();
   }, 'Turning...');
 }
@@ -897,7 +1008,9 @@ async function stepBack() {
   if (cursor <= 0) return; // keyboard shortcut can bypass the disabled button
   await runBusy(async () => {
     const inv = CORE.inverseToken(moveLog[cursor - 1]);
+    setHl(cursor - 1); // the undone move stays lit through its inverse animation
     await animateMove(inv);
+    hl = null;
     cursor--;               // move stays in the log to replay
     renderLog();
   }, 'Turning...');
@@ -907,7 +1020,9 @@ async function stepForward() {
   if (cursor >= MAX_MOVES) { showToast('Maximum step limit (' + MAX_MOVES + ') reached.'); return; }
   if (cursor >= moveLog.length) return; // keyboard shortcut can bypass the disabled button
   await runBusy(async () => {
+    setHl(cursor); // light the move before its animation starts
     await animateMove(moveLog[cursor]);
+    hl = null;
     cursor++;
     renderLog();
   }, 'Turning...');
@@ -920,8 +1035,8 @@ async function seekTo(target) {
     target = MAX_MOVES;
   }
   await runBusy(async () => {
-    while (cursor < target) { await animateMove(moveLog[cursor]); cursor++; renderLog(); }
-    while (cursor > target) { await animateMove(CORE.inverseToken(moveLog[cursor - 1])); cursor--; renderLog(); }
+    while (cursor < target) { setHl(cursor); await animateMove(moveLog[cursor]); hl = null; cursor++; renderLog(); }
+    while (cursor > target) { setHl(cursor - 1); await animateMove(CORE.inverseToken(moveLog[cursor - 1])); hl = null; cursor--; renderLog(); }
   }, 'Turning...');
 }
 
@@ -933,8 +1048,9 @@ async function doScramble() {
     cursor = 0;
     renderLog();
     // advance cursor with each animated move (cursor = index+1 means "applied")
-    // so cursor == log length and highlight/Step states are correct at the end
-    for (const tok of tokens) { await animateMove(tok); cursor++; renderLog(); }
+    // so cursor == log length and highlight/Step states are correct at the end;
+    // the highlight moves onto each move BEFORE its animation starts
+    for (let i = 0; i < tokens.length; i++) { setHl(i); await animateMove(tokens[i], i); hl = null; cursor++; renderLog(); }
   }, 'Scrambling...');
 }
 
@@ -950,8 +1066,9 @@ async function doSolve() {
     cursor = 0;
     renderLog();
     // advance cursor with each animated move (cursor = index+1 means "applied")
-    // so cursor == log length and highlight/Step states are correct at the end
-    for (const tok of tokens) { await animateMove(tok); cursor++; renderLog(); }
+    // so cursor == log length and highlight/Step states are correct at the end;
+    // the highlight moves onto each move BEFORE its animation starts
+    for (let i = 0; i < tokens.length; i++) { setHl(i); await animateMove(tokens[i], i); hl = null; cursor++; renderLog(); }
   }, 'Solving...');
 }
 
@@ -962,6 +1079,7 @@ function doReset() {
   buildCubeFromFacelets(stateStr);  // instant solve
   moveLog = [];
   cursor = 0;
+  hl = null;
   renderLog();
   setStatus('Solved');
 }
@@ -1005,8 +1123,10 @@ for (const face of ['U', 'D', 'L', 'R', 'F', 'B']) {
 // Face keys: U D L R F B (CW) / Shift+key (CCW) / Alt+key (180°)
 // Controls:  S = Scramble, Alt+S = Solve, 0 = Reset, ArrowRight = step forward,
 //            ArrowLeft = step backward, C = toggle control panel (both layouts),
-//            1/2 = switch drawer panel tabs (only while the segmented control
-//            is visible: low viewport height AND drawer open),
+//            K = toggle top banner (any resolution above the minimum size),
+//            ?, H = toggle the help overlay (Esc closes it),
+//            1/2 = toggle the drawer like C, and in low-height mode also
+//            select the panel (same key twice in a row closes it),
 //            V = toggle vp size display (debug; hidden by default; the MOVE
 //            LOG title works as an invisible button for the same toggle)
 function flashFaceButton(face, turns) {
@@ -1018,6 +1138,21 @@ function flashFaceButton(face, turns) {
 document.addEventListener('keydown', (e) => {
   const target = e.target;
   const tag = target && target.tagName ? target.tagName.toLowerCase() : '';
+  // help overlay: modal and first in line — ? / H toggle it, Esc closes it.
+  // Ctrl/Cmd combos stay with the browser (Cmd+H never opens help), and
+  // while the overlay is open the other shortcuts are paused.
+  if (!helpOverlay.classList.contains('hidden')) {
+    if (!e.ctrlKey && !e.metaKey && (e.code === 'Escape' || e.code === 'KeyH' || e.key === '?')) {
+      e.preventDefault();
+      setHelpOpen(false);
+    }
+    return;
+  }
+  if (!e.ctrlKey && !e.metaKey && (e.code === 'KeyH' || e.key === '?')) {
+    e.preventDefault();
+    setHelpOpen(true);
+    return;
+  }
   // don't hijack keys while a form field has focus (e.g. the speed slider)
   if (tag === 'input' || tag === 'textarea' || tag === 'select' || (target && target.isContentEditable)) return;
   // leave Cmd/Ctrl shortcuts (Cmd+U, Ctrl+U, ...) to the browser
@@ -1026,17 +1161,45 @@ document.addEventListener('keydown', (e) => {
   // C toggles the control drawer — UI only, so it works even while a turn is animating
   if (code === 'KeyC' && !e.altKey && !e.shiftKey) {
     e.preventDefault();
+    lastPanelKey = 0; // break the 1/2 same-key-in-a-row chain
     setDrawerHidden(!drawer.classList.contains('hidden'));
     return;
   }
-  // 1/2 switch the drawer panel tabs — active ONLY while the segmented control
-  // is actually visible (low viewport height AND the drawer itself open)
+  // K toggles the top banner — UI only, like C. Manual override at any
+  // resolution above the minimum supported viewport size; below that the
+  // stage (banner included) is hidden by the too-small overlay, so no-op.
+  if (code === 'KeyK' && !e.altKey && !e.shiftKey) {
+    if (stage.classList.contains('hidden')) return;
+    e.preventDefault();
+    toggleBanner();
+    return;
+  }
+  // 1/2 toggle the drawer like C. Tall viewports show both panels stacked, so
+  // the keys are a pure toggle there. In low-height mode (one panel fits) they
+  // also select the panel: a closed drawer opens on the pressed panel
+  // (overriding the sticky choice), a different key switches panels, and the
+  // same key twice in a row closes the drawer like C (chain resets on C and
+  // drawer-tab clicks — see lastPanelKey).
   if (code === 'Digit1' || code === 'Numpad1' || code === 'Digit2' || code === 'Numpad2') {
-    const stripVisible = !panelTabStrip.classList.contains('hidden') && !drawer.classList.contains('hidden');
-    if (stripVisible) {
-      e.preventDefault();
-      activePanel = (code === 'Digit1' || code === 'Numpad1') ? 1 : 2;
+    e.preventDefault();
+    const panel = (code === 'Digit1' || code === 'Numpad1') ? 1 : 2;
+    if (!lowH) {
+      lastPanelKey = 0;
+      setDrawerHidden(!drawer.classList.contains('hidden')); // pure C-equivalent toggle
+      return;
+    }
+    if (drawer.classList.contains('hidden')) {
+      setDrawerHidden(false);        // sticky choice / short-mode banner hooks
+      activePanel = panel;           // explicit pick overrides the sticky restore
       renderPanelTabs();
+      lastPanelKey = panel;
+    } else if (lastPanelKey === panel) {
+      lastPanelKey = 0;
+      setDrawerHidden(true);         // same key in a row: close like C
+    } else {
+      activePanel = panel;
+      renderPanelTabs();
+      lastPanelKey = panel;
     }
     return;
   }
@@ -1065,6 +1228,15 @@ document.addEventListener('keydown', (e) => {
   if (code === 'ArrowLeft') { e.preventDefault(); stepBack(); return; }
 });
 
+// ---------------- help overlay (? / H) ----------------
+// Modal list of all shortcuts: ? / H toggles it, Esc / the × button / a click
+// on the backdrop closes it. While open the other shortcuts are paused.
+const helpOverlay = $('helpOverlay'), helpClose = $('helpClose');
+function setHelpOpen(open) { helpOverlay.classList.toggle('hidden', !open); }
+$('btnHelp').addEventListener('click', () => setHelpOpen(helpOverlay.classList.contains('hidden')));
+helpOverlay.addEventListener('click', (e) => { if (e.target === helpOverlay) setHelpOpen(false); });
+helpClose.addEventListener('click', () => setHelpOpen(false));
+
 // ---------------- section-2 buttons (click events) ----------------
 btnScramble.addEventListener('click', doScramble);
 btnSolve.addEventListener('click', doSolve);
@@ -1077,14 +1249,29 @@ speedInput.addEventListener('input', () => {
 });
 
 // ---------------- drawer open/close ----------------
-// - on load: closed when the viewport width < 650px
-// - auto-close when a resize crosses 650px downward (a manual open is
-//   respected: resizes that stay narrow don't close it again)
+// - on load: closed when the viewport width < 650px or height < 342px
+//   (below 342 the single panel can't fit with the designed 8px gaps and
+//   its content clips under the tab strip — see DRAWER_SHORT_H)
+// - auto-close when a resize crosses 650px downward or 342px downward (a
+//   manual open is respected: resizes that stay on one side don't close it
+//   again)
 // - tab click / C key toggle it; a manual open stays open until the next
 //   close trigger (another toggle, a narrow crossing, or scramble/solve)
 // - scramble/solve close it on start and it stays closed afterwards
+// - in low-height mode (one panel visible) the shown panel follows the
+//   sticky lowHPanelChoice: restored on open (first open of a session gets
+//   the default), re-captured from the showing panel on close — see
+//   setDrawerHidden() and the low-height mode section below
+// - below 342px the banner and the drawer can't fit together: opening the
+//   drawer hides the banner, showing the banner (K) hides the drawer
 const DRAWER_NARROW_W = 650;
+// Below this viewport height the low-height drawer's single panel can't fit
+// with the designed 8px gaps (it shrinks and its content clips under the
+// tab strip), so the drawer starts closed on load instead. 342 = 50 banner
+// + 16 gaps + 276 natural drawer height (low-height mode).
+const DRAWER_SHORT_H = 342;
 let drawerNarrowSeen = null; // null = before the first layout pass
+let drawerShortSeen = null;  // null = before the first layout pass
 // Tab arrows: closed = ▶ (drawer slides open to the right), open = ◀ (slides closed to the left)
 const drawerTabArrows = drawerTab.querySelectorAll('span');
 function syncDrawerTab() {
@@ -1092,27 +1279,57 @@ function syncDrawerTab() {
   drawerTabArrows.forEach((s) => (s.textContent = ch));
 }
 function setDrawerHidden(hidden) {
+  // low-height mode shows a single panel: opening restores the sticky panel
+  // choice, closing remembers whichever panel was showing (first open of a
+  // session gets the default — lowHPanelChoice starts there). Tall viewports
+  // show both panels stacked, so activePanel has no visual effect there and
+  // this hook is a no-op.
+  if (lowH) {
+    if (hidden) lowHPanelChoice = activePanel;
+    else { activePanel = lowHPanelChoice; renderPanelTabs(); }
+  }
+  // below 342px the banner and the drawer can't fit together: opening the
+  // drawer hides the banner immediately (applyLayout keeps it hidden while
+  // the drawer stays open; closing the drawer leaves the banner as-is)
+  if (!hidden && window.innerHeight < DRAWER_SHORT_H) {
+    bannerWrap.classList.toggle('banner-hidden', true);
+  }
   drawer.classList.toggle('hidden', hidden);
   syncDrawerTab();
 }
 function closeDrawer() { setDrawerHidden(true); }
 function drawerOnResize() {
   const narrow = window.innerWidth < DRAWER_NARROW_W;
+  const short = window.innerHeight < DRAWER_SHORT_H;
   if (drawerNarrowSeen === null) {
-    if (narrow) closeDrawer();           // load: start closed when narrow
-  } else if (narrow && !drawerNarrowSeen) {
-    closeDrawer();                       // wide -> narrow crossing: auto-close
+    // load: start closed when narrow, or when too short for the drawer content
+    if (narrow || short) closeDrawer();
+  } else {
+    if (narrow && !drawerNarrowSeen) closeDrawer(); // wide -> narrow crossing: auto-close
+    if (short && !drawerShortSeen) closeDrawer();   // tall -> short crossing: auto-close
   }
   drawerNarrowSeen = narrow;
+  drawerShortSeen = short;
 }
-drawerTab.addEventListener('click', () => setDrawerHidden(!drawer.classList.contains('hidden')));
+drawerTab.addEventListener('click', () => {
+  lastPanelKey = 0; // break the 1/2 same-key-in-a-row chain (tab is not a panel key)
+  setDrawerHidden(!drawer.classList.contains('hidden'));
+});
 
 // ---------------- low-height mode (viewport h < 520): drawer panel tabs ----------------
 // Below the threshold the drawer can only fit one panel at a time; the
 // "One"/"Two" segmented control at its bottom switches between them. Tall
 // viewports restore both.
 const LOW_H = 520;
-let activePanel = 1; // 1 = face keys (default), 2 = controls
+// Panel shown when the low-height drawer opens: panel 2 (controls) is the
+// default for the very first open of a session. lowHPanelChoice then stays
+// sticky — every close remembers the showing panel (captured in
+// setDrawerHidden) and the next open restores it.
+const LOW_H_DEFAULT_PANEL = 2;
+let activePanel = LOW_H_DEFAULT_PANEL; // currently rendered panel: 1 = face keys, 2 = controls
+let lowHPanelChoice = LOW_H_DEFAULT_PANEL; // sticky choice, restored on open
+let lastPanelKey = 0; // last 1/2 shortcut press (0 = none): the same key twice
+                      // in a row closes the drawer, like C
 let lowH = false;
 function renderPanelTabs() {
   panelTab1.classList.toggle('active', activePanel === 1);
@@ -1160,8 +1377,14 @@ function applyLayout() {
       'Your viewport: w=' + vw + 'px, h=' + vh + 'px.';
     return;
   }
-  // banner: always shown >= 720px; below that, hidden after first interaction
-  bannerWrap.classList.toggle('banner-hidden', vh < 720 && bannerDismissed);
+  // banner: below 342px the banner and the drawer can't fit together, so an
+  // open drawer hides the banner (showing the banner via K closes the drawer
+  // instead — see toggleBanner). Otherwise the K-key manual override wins;
+  // else always shown >= 720px and below that hidden after the first
+  // interaction.
+  const bannerAutoHidden = bannerManual !== null ? bannerManual : (vh < 720 && bannerDismissed);
+  bannerWrap.classList.toggle('banner-hidden',
+    (vh < DRAWER_SHORT_H && !drawer.classList.contains('hidden')) || bannerAutoHidden);
   // footer (>= 650px) vs right panel (< 650px)
   const footerVisible = vh >= 650;
   footer.classList.toggle('hidden', !footerVisible);
@@ -1176,14 +1399,30 @@ function applyLayout() {
 window.addEventListener('resize', applyLayout);
 
 function resizeRenderer() {
+  // Full-bleed strip: the canvas extends left by exactly the drawer-tab width so
+  // the scene shows in the tab column above/below the tab button (the cube is no
+  // longer cut at a straight line at the viewport edge). A camera view offset
+  // keeps the principal window — the region the cube stays centered in, exactly
+  // as before — so the desktop composition is unchanged.
+  const ext = drawerTab.offsetWidth;
+  viewportEl.style.marginLeft = ext ? '-' + ext + 'px' : '0px';
   const w = viewportEl.clientWidth, h = viewportEl.clientHeight;
   if (!w || !h) return;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(w, h);
   camera.aspect = w / h;
+  // offsetX = -ext/2 shifts the frustum right by half the extension: the cube
+  // stays centered over the original viewport region at the exact old pixel
+  // scale (no distortion), while the extra strip renders the scene overflow.
+  camera.setViewOffset(w, h, -ext / 2, 0, w, h);
   camera.updateProjectionMatrix();
+  // keep hint/toast centered over the principal window (excluding the strip)
+  const cx = (ext + w) / 2;
+  hintPanel.style.left = cx + 'px';
+  toastEl.style.left = cx + 'px';
 }
 new ResizeObserver(resizeRenderer).observe(viewportEl);
+new ResizeObserver(resizeRenderer).observe(drawerTab); // tab width can change (fonts, zoom)
 
 // ---------------- boot ----------------
 buildCubeFromFacelets(stateStr);
