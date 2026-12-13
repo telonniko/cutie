@@ -204,7 +204,9 @@
   }
   #speed::-moz-range-track { height: 6px; border-radius: 999px; background: transparent; }
 
-  .ctl { transition: transform 0.12s, background-color 0.12s, border-color 0.12s; }
+  /* touch-action: none matches .fkey — prevents iOS from treating rapid taps
+     on the buttons as a double-tap (which would zoom the page) */
+  .ctl { touch-action: none; transition: transform 0.12s, background-color 0.12s, border-color 0.12s; }
   .ctl:disabled { opacity: .55; cursor: not-allowed; }
   .ctl:not(:disabled):hover { transform: translateY(-1px); background-color: #252e40; }
   .ctl:not(:disabled):active { transform: translateY(0) scale(0.98); }
@@ -216,6 +218,9 @@
   .ctl-danger:not(:disabled):active { background-color: #d93737; }
   .ctl-violet:not(:disabled):hover { background-color: #8b5cf6; }
   .ctl-violet:not(:disabled):active { background-color: #6d28d9; }
+  /* pressed state for pointer-triggered ctl buttons (same look as .fkey.pressed);
+     listed after the hover/active rules so it wins while held */
+  .ctl.pressed, .ctl.pressed:hover, .ctl.pressed:active { border-color: #6ea8ff; transform: scale(0.96); }
 
   #viewport3d canvas { display: block; }
 </style>
@@ -719,7 +724,7 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.enablePan = false;
 controls.minDistance = 2.6;
-controls.maxDistance = 11;
+controls.maxDistance = 18;
 controls.minPolarAngle = 0;
 controls.maxPolarAngle = Math.PI;
 controls.target.set(0, -0.05, 0);
@@ -964,12 +969,13 @@ function setVpsVisible(v) {
 moveLogBtns.forEach((b) => b.addEventListener('click', () => setVpsVisible(!vpsVisible)));
 
 // ---------------- controls ----------------
+// The buttons are never visually disabled while an operation is busy: the
+// runBusy guard silently ignores clicks/keys during an animation, so dimming
+// them only made the panel flicker on every quick face turn. The Step
+// buttons still reflect their cursor state (nothing to step back/forward).
 function updateControls() {
-  btnStepBack.disabled = busy || cursor === 0;
-  btnStepFwd.disabled = busy || cursor >= moveLog.length;
-  btnScramble.disabled = busy;
-  btnSolve.disabled = busy;
-  btnReset.disabled = busy;
+  btnStepBack.disabled = cursor === 0;
+  btnStepFwd.disabled = cursor >= moveLog.length;
 }
 
 async function runBusy(fn, busyStatus) {
@@ -1042,7 +1048,8 @@ async function seekTo(target) {
 
 async function doScramble() {
   await runBusy(async () => {
-    closeDrawer(); // closes on start and stays closed after the animation ends
+    // narrow viewports only: wide (>= 650px) keeps the drawer in whatever state it is in
+    if (window.innerWidth < DRAWER_NARROW_W) closeDrawer();
     const tokens = CORE.genScramble();
     moveLog = tokens;       // log cleared & fully repopulated BEFORE animation
     cursor = 0;
@@ -1056,7 +1063,8 @@ async function doScramble() {
 
 async function doSolve() {
   await runBusy(async () => {
-    closeDrawer(); // closes on start and stays closed after the animation ends
+    // narrow viewports only: wide (>= 650px) keeps the drawer in whatever state it is in
+    if (window.innerWidth < DRAWER_NARROW_W) closeDrawer();
     const tokens = CORE.solveFacelets(stateStr); // cubejs solver — no reverse solver
     if (tokens.length > MAX_MOVES) {
       showToast('unable to solve within ' + MAX_MOVES + ' steps');
@@ -1237,11 +1245,30 @@ $('btnHelp').addEventListener('click', () => setHelpOpen(helpOverlay.classList.c
 helpOverlay.addEventListener('click', (e) => { if (e.target === helpOverlay) setHelpOpen(false); });
 helpClose.addEventListener('click', () => setHelpOpen(false));
 
-// ---------------- section-2 buttons (click events) ----------------
+// ---------------- section-2 buttons ----------------
+// Step buttons use the same pointer interaction model as the face keys:
+// the move fires on pointerup, dragging off the button un-presses and
+// cancels, and pointerleave/pointercancel release the press. Keyboard
+// activation (Enter/Space) still works via the click fallback below —
+// browser-generated keyboard clicks carry detail === 0.
+function bindPressTrigger(btn, fn) {
+  let pressedByPointer = false;
+  btn.addEventListener('pointerdown', () => { pressedByPointer = true; btn.classList.add('pressed'); });
+  btn.addEventListener('pointerup', () => {
+    btn.classList.remove('pressed');
+    if (!pressedByPointer) return;
+    pressedByPointer = false;
+    fn();
+  });
+  const unpress = () => { pressedByPointer = false; btn.classList.remove('pressed'); };
+  btn.addEventListener('pointerleave', unpress);
+  btn.addEventListener('pointercancel', unpress);
+  btn.addEventListener('click', (e) => { if (e.detail === 0) fn(); }); // keyboard-only activation
+}
+bindPressTrigger(btnStepBack, stepBack);
+bindPressTrigger(btnStepFwd, stepForward);
 btnScramble.addEventListener('click', doScramble);
 btnSolve.addEventListener('click', doSolve);
-btnStepBack.addEventListener('click', stepBack);
-btnStepFwd.addEventListener('click', stepForward);
 btnReset.addEventListener('click', doReset);
 speedInput.addEventListener('input', () => {
   speed = parseFloat(speedInput.value);

@@ -71,7 +71,8 @@ locally with no server.
   the Animation Speed slider, and the six action buttons (Scramble, Solve,
   ← Step, Step →, Reset and the violet Help). The arrow tab toggles it; it
   starts closed on viewports narrower than 650px or shorter than 342px, and
-  Scramble/Solve close it and leave it closed.
+  Scramble/Solve close it only on narrow viewports (under 650px wide) —
+  wider viewports keep the drawer in whatever state it is in.
   Below 520px viewport height the drawer shows one panel at a time — the
   control card first — switched by the "One"/"Two" segmented tabs; the keys
   `1`/`2` also toggle the drawer and select the shown panel.

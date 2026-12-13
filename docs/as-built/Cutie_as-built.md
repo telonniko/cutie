@@ -93,7 +93,8 @@ it starts **closed** when `window.innerWidth < 650` (`DRAWER_NARROW_W`) or
 low-height panel can't fit alongside the banner); a resize that crosses
 either threshold **downward** auto-closes an open drawer; a manual open is
 respected by later resizes that stay on one side; Scramble/Solve close it on
-start and it stays closed afterwards. Below 342px the banner and the drawer
+start **only on narrow viewports** (`innerWidth < 650`) — wide viewports keep
+the drawer in whatever state it is in. Below 342px the banner and the drawer
 can't fit together: opening the drawer hides the banner, and showing the
 banner (`K`) closes the drawer.
 
@@ -173,8 +174,12 @@ The drawer stacks two sections:
    six action buttons in a bordered inner stack: **Scramble** (blue) +
    **Solve** (green) on one row, **← Step** + **Step →** on the next,
    **Reset** (red) + **Help** (violet, 🛟) on the last row. All `.ctl` buttons
-   get hover-lift / press-scale states and `opacity: .55; cursor: not-allowed`
-   when disabled.
+   get hover-lift / press-scale states, `touch-action: none` (matches `.fkey`
+   — stops iOS from reading rapid taps as a double-tap zoom) and an
+   `opacity: .55; cursor: not-allowed` disabled style (only the Step buttons
+   ever disable, at the ends of the cursor). The pointer-triggered Step
+   buttons also get a `.ctl.pressed` held state — blue border `#6ea8ff`,
+   `scale(0.96)`, same look as `.fkey.pressed`.
 
 **Low-height mode (`vh < 520`)**: the drawer can only fit one section at a
 time, so `#drawerTabStrip` — a connected **segmented control** ("One" /
@@ -197,8 +202,9 @@ same key twice in a row closes it (the chain resets on `C` and tab clicks).
   drawer.
 - **Tab click** or the **`C` key** toggle it (`C` works even while a turn is
   animating — it is UI-only).
-- **Scramble / Solve** call `closeDrawer()` on start and **stay closed**
-  after the animation ends.
+- **Scramble / Solve** call `closeDrawer()` on start **only when
+  `innerWidth < 650`** (narrow viewports); on wide viewports the drawer
+  keeps whatever state it is in, before and after the animation.
 - **Below 342px** the banner and the drawer can't fit together: opening the
   drawer hides the banner immediately; showing the banner (`K`) closes the
   drawer instead.
@@ -212,6 +218,13 @@ same key twice in a row closes it (the chain resets on `C` and tab clicks).
   key: `pointerleave`/`pointercancel` un-depress, and a `pressedByPointer`
   flag means dragging off and releasing elsewhere (or back on) does **not**
   fire a move. Turns are ignored while `busy`.
+- The **Step ← / Step → buttons use the same pointer model** via
+  `bindPressTrigger()`: the move fires on `pointerup`, dragging off
+  un-presses and cancels, `pointerleave`/`pointercancel` release the press,
+  and a `.pressed` class shows the held state. Keyboard activation
+  (Enter/Space) still works through a `click` fallback that only accepts
+  `e.detail === 0` (browser-generated keyboard clicks). Scramble, Solve,
+  Reset and Help remain plain `click` listeners.
 - **Keyboard face keys** match on `e.code` (physical key) so macOS
   `Option+letter` composed glyphs (`Option+U` → `µ`) still map correctly:
   `U D L R F B` = CW, `Shift`+ = CCW, `Alt`/`Option`+ = 180° (Alt wins when
@@ -221,15 +234,18 @@ same key twice in a row closes it (the chain resets on `C` and tab clicks).
 ### Primary actions
 | Button | Action |
 |--------|--------|
-| **Scramble** | Closes the drawer, generates an 18–24 move scramble (`genScramble`), **replaces the whole log up front** (cursor 0), then animates each move advancing the cursor — so the log shows the full sequence at once and ends with cursor == log length. |
-| **Solve** | Closes the drawer, computes `solveFacelets(stateStr)` via cubejs from the cube's **current** state. Over-cap answers (> `MAX_MOVES`) are refused with the toast *"unable to solve within 44 steps"* and status **"Unable to solve"**. Otherwise the log is replaced up front and animated like a scramble. |
-| **← Step** | Animate the inverse of `moveLog[cursor-1]`, cursor−1. The undone move **stays in the log** to replay. Disabled while `busy` or at cursor 0. |
-| **Step →** | Animate `moveLog[cursor]`, cursor+1. Disabled while `busy` or at the end of the log. Refuses (toast) at the cap. |
+| **Scramble** | Closes the drawer **on narrow viewports** (`innerWidth < 650`; wide keeps the drawer in whatever state it is in), generates an 18–24 move scramble (`genScramble`), **replaces the whole log up front** (cursor 0), then animates each move advancing the cursor — so the log shows the full sequence at once and ends with cursor == log length. |
+| **Solve** | Closes the drawer **on narrow viewports** (`innerWidth < 650`, same rule as Scramble), computes `solveFacelets(stateStr)` via cubejs from the cube's **current** state. Over-cap answers (> `MAX_MOVES`) are refused with the toast *"unable to solve within 44 steps"* and status **"Unable to solve"**. Otherwise the log is replaced up front and animated like a scramble. |
+| **← Step** | Animate the inverse of `moveLog[cursor-1]`, cursor−1. The undone move **stays in the log** to replay. Disabled at cursor 0; a tap during an animation is silently ignored by the busy guard (§7). Fires on `pointerup` like a face key. |
+| **Step →** | Animate `moveLog[cursor]`, cursor+1. Disabled at the end of the log; a tap during an animation is silently ignored by the busy guard. Refuses (toast) at the cap. Fires on `pointerup` like a face key. |
 | **Reset** | Instant: new `Cube()`, rebuild meshes from the solved facelet string, clear the log, status "Solved". Ignored while `busy`. |
 | **Help** | Toggles the keyboard-shortcuts help overlay (§5); the `?` / `H` keys do the same. |
 
-`updateControls()` mirrors `busy` + cursor into the buttons: step buttons
-disable at their ends, and Scramble/Solve/Reset disable while `busy`.
+`updateControls()` mirrors only the **cursor** into the buttons: the Step
+buttons disable at their ends (nothing to step back/forward). Nothing is
+visually disabled while `busy` — the `runBusy` guard silently ignores
+clicks/keys during an animation, so dimming the panel on every quick face
+turn would only make it flicker.
 
 ### Speed slider
 Range 0.3–3, step 0.1, default 1.0, with "Slow"/"Fast" labels and a live
@@ -344,7 +360,7 @@ handled) and Ctrl/Cmd combos stay with the browser.
   **ACESFilmic tone mapping** at exposure 1.12, `PCFShadowMap` shadows.
 - `PerspectiveCamera` 42° FOV at `(5.5, 4.4, 6.9)`, target `(0, -0.05, 0)`.
 - **Official `OrbitControls`** (three addon): damping 0.08, **pan disabled**,
-  distance clamp 2.6–11, polar angle full 0–π. Touch orbit/pinch come from the
+  distance clamp 2.6–18, polar angle full 0–π. Touch orbit/pinch come from the
   addon.
 - Lighting: `HemisphereLight(0xffffff, 0x3a4152, 0.95)`; key
   `DirectionalLight` (2.4) at `(4.5, 6.5, 3.5)` casting a 2048×2048 shadow
@@ -427,9 +443,11 @@ The cap is on **applied steps** (the cursor), not log length:
   (18–24) never reach the cap.
 
 ### `runBusy(fn, busyStatus)`
-Every mutating action goes through it: it ignores re-entry while `busy`, sets
-the busy status ("Turning..." / "Scrambling..." / "Solving..."), disables the
-buttons, runs `fn` (which may return a final status like "Unable to solve"),
+Every mutating action goes through it: it silently ignores re-entry while
+`busy` (the buttons are **not** visually disabled — see `updateControls()`
+above), sets the busy status ("Turning..." / "Scrambling..." / "Solving..."),
+syncs the Step buttons via `updateControls()`, runs `fn` (which may return a
+final status like "Unable to solve"),
 falls back to the idle status (Solved/Scrambled from `cube.isSolved()`), and
 on throw logs + sets **"Error!"**.
 
@@ -538,13 +556,18 @@ notation and the cap's refusal toasts, a how-it-works section and a tech list
 - **Zero-drift animation**: pivot-group rotation during the tween, exact
   grid-snapped quaternion/position write-back at the end; error path restores
   original transforms.
-- **Pointer Events, not click** for face buttons; `pressedByPointer` guard
-  against drag-off releases; no double-click detection anywhere.
+- **Pointer Events, not click** for the face buttons and the Step buttons
+  (`bindPressTrigger`); Scramble/Solve/Reset/Help stay plain `click`;
+  `pressedByPointer` guard against drag-off releases; `touch-action: none`
+  on `.fkey`/`.ctl` blocks iOS double-tap zoom; no double-click detection
+  anywhere.
 - **One-shot first-interaction listener** (window `pointerdown` + `keydown`)
   dismisses the hint and arms the banner auto-hide (below 720px), then
   detaches itself.
-- **Busy gate**: `runBusy()` serializes all mutating actions and disables the
-  control buttons; `C`/`K`/`V`/`1`/`2` bypass it (UI-only).
+- **Busy gate**: `runBusy()` serializes all mutating actions and silently
+  ignores re-entry — the control buttons are never visually disabled while
+  busy (only the Step buttons reflect the cursor); `C`/`K`/`V`/`1`/`2`
+  bypass it (UI-only).
 - **Help overlay is modal**: `?` / `H` or the Help button open it; while open
   every other shortcut is paused; Esc / × / backdrop close it.
 - **In-flight highlight**: `setHl(i)` lights move `i` amber and steps the
