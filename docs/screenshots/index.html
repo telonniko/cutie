@@ -251,15 +251,11 @@
         <figcaption>
           <h2><span class="dot solved"></span>Initial load</h2>
           <p>
-            A fresh load at 1024×768, captured before any interaction, so the
-            <strong>“Drag to orbit · Scroll to zoom” hint pill is still up</strong>
-            over the viewport. The top banner stays (the viewport is taller
-            than 720px), the drawer starts open (wider than 650px) with
-            <strong>both panels stacked</strong> — the face-key grid over the
-            control card — and the bottom-docked Move Log shows its short
-            <strong>“No moves yet.”</strong> placeholder and “0 moves”. Solve is
-            <strong>dimmed</strong>: it only becomes available on a scrambled
-            cube. The solved cube sits centered in the remaining space.
+            A fresh load before any interaction: the drag-to-orbit hint pill is
+            still up, the drawer starts open (wider than 650px) with both panels
+            stacked, and the bottom Move Log reads <strong>“No moves yet.”</strong>
+            Solve is <strong>dimmed</strong> — it only becomes available on a
+            scrambled cube.
           </p>
         </figcaption>
       </figure>
@@ -272,14 +268,12 @@
         <figcaption>
           <h2><span class="dot drawer"></span>Help overlay after first interaction</h2>
           <p>
-            The first click dismissed the “Drag to orbit” hint pill; clicking
-            the violet <strong>Help</strong> button (or pressing <strong>?</strong>
-            / <strong>H</strong>) opens this modal over the viewport — every
-            keyboard shortcut grouped into <strong>Cube moves</strong>,
+            The first click dismissed the hint pill; the violet
+            <strong>Help</strong> button (or <strong>?</strong> / <strong>H</strong>)
+            opens this modal, every shortcut grouped into <strong>Cube moves</strong>,
             <strong>Controls</strong>, <strong>Panels</strong> and
-            <strong>Display</strong>. The banner, the open drawer and the move
-            log stay as on load; <strong>Esc</strong>, the × button, a backdrop
-            click or <strong>?</strong> / <strong>H</strong> again closes it.
+            <strong>Display</strong>. <strong>Esc</strong>, ×, a backdrop click or
+            <strong>?</strong> / <strong>H</strong> again closes it.
           </p>
         </figcaption>
       </figure>
@@ -301,16 +295,11 @@
         <figcaption>
           <h2><span class="dot solved"></span>After first interaction — right-docked log</h2>
           <p>
-            Captured right after the first pointerdown: the hint fades and, on
-            this short viewport (under 720px tall), the <strong>top banner
-            auto-hides</strong>. The drawer <strong>starts closed</strong> —
-            under 342px tall it can’t fit alongside the banner on load —
-            leaving only its three-arrow tab at the left edge — and the Move
-            Log <strong>docks to the right edge</strong> as a vertical card.
-            With the controls tucked behind the tab, the empty log points at
-            the tab instead: its vertical placeholder reads
-            <strong>“Click tab on the left to show controls.”</strong> plus
-            “0 moves”.
+            Right after the first pointerdown: the hint fades and, under 720px
+            tall, the <strong>banner auto-hides</strong>. The drawer starts
+            <strong>closed</strong> (under 342px tall), leaving only its tab — and
+            the right-docked log’s empty placeholder points at that tab:
+            <strong>“Click tab on the left to show controls.”</strong>
           </p>
         </figcaption>
       </figure>
@@ -323,16 +312,12 @@
         <figcaption>
           <h2><span class="dot drawer"></span>Control panel (low height)</h2>
           <p>
-            Clicking the arrow tab opens the drawer; under 520px tall it shows
-            <strong>one panel at a time</strong>, and the <strong>control
-            card</strong> is the default — the <strong>“Two”</strong> segment
-            of the One/Two strip lights amber. It holds the animation speed
-            (1.0×), Scramble, Solve (<strong>dimmed</strong> — there is nothing
-            to solve on a solved cube), the ← Step / Step → buttons (both
-            disabled at 0 moves), Reset and Help. The banner and hint were
-            already dismissed by the earlier pointerdown; the cube re-centers
-            and — now that the drawer is open — the right-docked log shows its
-            short <strong>“No moves yet.”</strong> placeholder.
+            The arrow tab opens the drawer; under 520px tall it shows
+            <strong>one panel at a time</strong> and the control card is the
+            default (<strong>“Two”</strong> lit amber). Solve is
+            <strong>dimmed</strong> on a solved cube and both Step buttons are
+            disabled at 0 moves; with the drawer open, the right-docked log reads
+            <strong>“No moves yet.”</strong>
           </p>
         </figcaption>
       </figure>
@@ -340,22 +325,18 @@
       <figure>
         <a class="thumb wide" href="pro-landscape-3.png" target="_blank" rel="noopener">
           <span class="step">Shot 3</span>
-          <img src="pro-landscape-3.png" alt="Cutie mid-scramble in an 832x330 landscape viewport: the B layer frozen mid-swing, the drawer closed with its arrow tab at the left edge, the banner hidden, and the right-docked Move Log led by a violet start button followed by two columns of move buttons at 5/20 with the in-flight B2 step lit amber" loading="lazy" />
+          <img src="pro-landscape-3.png" alt="Cutie mid-scramble in an 832x330 landscape viewport: one layer frozen mid-swing — peeled back with a visible wedge gap, the turning face random per scramble — the drawer closed with its arrow tab at the left edge, the banner hidden, and the right-docked Move Log led by a violet start button followed by two columns of move buttons at 5/23 with the in-flight step lit amber" loading="lazy" />
         </a>
         <figcaption>
           <h2><span class="dot mid"></span>Mid-scramble — right-docked columns</h2>
           <p>
-            A 20-move scramble caught mid-swing at the <strong>fifth
-            step</strong>: the log reads <strong>5/20</strong> with the amber
-            button (<strong>B2</strong>) the move <strong>in flight</strong> —
-            the highlight and the move count step onto each move before its
-            animation starts, so the lit button and the counter always match
-            the turning layer. The right-docked Move Log fills in
-            <strong>column-major</strong> flow (two columns of buttons), led by
-            the violet <strong>▶ start-of-log button</strong> that steps the
-            cursor back to the solved state; the drawer — closed since load on
-            this short viewport — stays closed, the banner stays hidden, and
-            the vertical card keeps its MOVE LOG / move-count meta column.
+            A 23-move scramble caught mid-swing at the <strong>fifth step</strong>
+            (<strong>5/23</strong>): the amber button marks the move
+            <strong>in flight</strong>, and which face turns is
+            <strong>random per scramble</strong> — here a quarter turn frozen
+            halfway through its swing, the layer peeled back with a visible wedge
+            gap. The right-docked log fills <strong>column-major</strong>, led by
+            the violet <strong>▶ start-of-log button</strong>.
           </p>
         </figcaption>
       </figure>
@@ -368,13 +349,10 @@
         <figcaption>
           <h2><span class="dot solved"></span>Solved — solution in the log</h2>
           <p>
-            After the scramble settled, <strong>Solve</strong> computed the
-            cubejs solution from the scrambled state and replayed it at 1× —
-            the cube is back to six clean faces and the right-docked log holds
-            the full <strong>22-move solution</strong> at 22/22, led by the
-            violet <strong>▶ start-of-log button</strong> and ending with the
-            last button (<strong>B2</strong>) amber as the final applied step.
-            The drawer stays closed and the banner hidden.
+            Solve replayed the cubejs solution at 1×: the cube is back to six
+            clean faces and the right-docked log holds the full
+            <strong>22-move solution</strong> at 22/22 — led by the violet
+            <strong>▶</strong> button, last move amber.
           </p>
         </figcaption>
       </figure>
@@ -396,15 +374,10 @@
         <figcaption>
           <h2><span class="dot solved"></span>Initial load</h2>
           <p>
-            A fresh load, before any interaction, so the
-            <strong>“Drag to orbit · Scroll to zoom” hint pill is still up</strong>
-            over the viewport. The drawer starts <strong>closed</strong> — the
-            viewport is narrower than 650px — leaving only its
-            <strong>three-arrow tab</strong> at the left edge; the
-            <strong>bottom-docked Move Log</strong> (viewport taller than
-            650px) shows its drawer-aware placeholder —
-            <strong>“Click tab on the left to show controls.”</strong> — and
-            “0 moves”.
+            A fresh load before any interaction: the hint pill is still up, the
+            drawer starts <strong>closed</strong> (narrower than 650px), and the
+            bottom Move Log’s placeholder points at its tab —
+            <strong>“Click tab on the left to show controls.”</strong>
           </p>
         </figcaption>
       </figure>
@@ -417,16 +390,10 @@
         <figcaption>
           <h2><span class="dot drawer"></span>Drawer open</h2>
           <p>
-            Clicking the arrow tab opens the drawer; the hint was dismissed by
-            the same click. The viewport is tall enough (≥ 520px) for
-            <strong>both panels to show stacked</strong> — the face-button grid
-            (CW / CCW / HALF columns) over the control card (speed slider,
-            Scramble, Solve <strong>dimmed</strong> while the cube is solved,
-            ← Step / Step → disabled at 0 moves, Reset and Help) — and the
-            tab's arrows flip to point <strong>left</strong>. The cube
-            re-centers in the space to the right of the drawer; with the drawer
-            open the bottom Move Log now reads <strong>“No moves yet.”</strong>
-            instead of pointing at the tab; 0 moves, solved.
+            The arrow tab opens the drawer — the same click dismissed the hint.
+            At this height <strong>both panels stack</strong>, with Solve
+            <strong>dimmed</strong> on a solved cube; the tab arrows flip left and
+            the bottom log now reads <strong>“No moves yet.”</strong>
           </p>
         </figcaption>
       </figure>
@@ -439,16 +406,12 @@
         <figcaption>
           <h2><span class="dot mid"></span>Mid-scramble — move 5 in flight</h2>
           <p>
-            Caught mid-swing at the <strong>fifth step</strong> of a 20-move
-            scramble: the log reads <strong>5/20</strong> with the amber
-            button (<strong>L</strong>) the move <strong>in flight</strong> —
-            the highlight and the move count step onto each move before its
-            animation starts, so the lit button and the counter always match
-            the visibly turned layer. The footer log leads with the violet
-            <strong>▶ start-of-log button</strong> ahead of the 20 move
-            buttons. The status pill reads <strong>Scrambling…</strong> with
-            the Moves counter at 20 (the log is repopulated up front), and the
-            drawer is closed — Scramble closes it on start.
+            Mid-swing at the <strong>fifth step</strong> of a 20-move scramble
+            (<strong>5/20</strong>): the amber button marks the move
+            <strong>in flight</strong> — which face turns is
+            <strong>random per scramble</strong>. The footer log leads with the
+            violet <strong>▶ start-of-log button</strong>; the status reads
+            <strong>Scrambling…</strong> with Moves 20.
           </p>
         </figcaption>
       </figure>

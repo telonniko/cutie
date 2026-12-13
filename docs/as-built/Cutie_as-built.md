@@ -542,8 +542,9 @@ landscape — after the first interaction (banner auto-hidden, drawer closed
 under 342px, right-docked vertical log showing the tab-pointing placeholder),
 the low-height control panel via the arrow tab (the “Two” segment is the
 default, Solve dimmed on the solved cube), mid-scramble frozen at the fifth
-step with `?screenshot_debug` (two-column right log at 5/20 led by the violet
-▶ start button, amber in-flight move), and solved (the 22-move cubejs
+step with `?screenshot_debug` (two-column right log at 5/23 led by the violet
+▶ start button, amber in-flight move — the frozen face and modifier are random
+per scramble), and solved (the 22-move cubejs
 solution at 22/22 led by ▶, last move amber); portrait — initial load (closed
 drawer with its three-arrow tab, hint pill, footer-log placeholder "Click
 tab on the left to show controls."), drawer open (both panels stacked,
