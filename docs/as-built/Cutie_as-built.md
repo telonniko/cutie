@@ -244,7 +244,7 @@ One continuous edge-to-edge strip (`h-[50px]`,
 `bg-[rgba(13,16,24,0.55)]`, backdrop blur, hairline bottom border):
 - **Left**: a decorative 3×3 grid of 9px colored squares (glyph logo,
   `aria-hidden`), the **"Cutie"** wordmark, a hairline divider, and the credit
-  **"by Qwen4-35B-3AB"** (12px slate-400).
+  **"by Qwen4-35B-A3B"** (12px slate-400).
 - **Right**: a glassy **status pill** — colored dot + status text + divider +
   "Moves" label + live move count (`#moveCount`, tabular numerals).
 - **Auto-hide**: on stages shorter than **720px** tall, the banner collapses
@@ -507,7 +507,7 @@ tooling needed.
 ## 11. README.md
 
 The project-root `README.md` documents the **current** build: title and intro
-(credit "by Qwen4-35B-3AB"), the screenshot table + gallery link (nine
+(intro credit "made with Qwen4-35B-A3B"), the screenshot table + gallery link (nine
 captioned shots, §10), how to run (double-click `index.html`), how to play
 (scramble, hand turns, solve, cursor walk / log-button seeking, reset, speed
 slider, help overlay), an interface tour (banner auto-hide below 720px and the

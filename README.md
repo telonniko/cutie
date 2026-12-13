@@ -1,7 +1,7 @@
 # Cutie — Interactive 3D Rubik's Cube
 
 **Cutie** is a single-file, fully client-side 3D Rubik's Cube simulation and
-solver, by Qwen4-35B-3AB. [Try it here](https://telonniko.github.io/cutie/).
+solver, made with Qwen4-35B-A3B. [Try it here](https://telonniko.github.io/cutie/).
 It renders a real 3×3×3 cube in your browser with **Three.js**, lets you
 scramble and turn it by hand, and then uses
 **[cubejs](https://www.cs.usc.edu/~pwadler/cubelys/cubejs.html)** to compute
