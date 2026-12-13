@@ -177,6 +177,13 @@
     box-shadow: 0 0 10px rgba(251,191,36,0.45);
   }
   .logbtn.current:hover { background: #fbbf24; }
+  /* dedicated start-of-log button — distinct violet background */
+  .logbtn-start {
+    background: #34304d;
+    border-color: rgba(167, 139, 250, 0.4);
+    color: #c4b5fd;
+  }
+  .logbtn-start:hover { background: #3f3a5c; }
 
   .log-placeholder {
     font-size: 0.75rem;
@@ -889,6 +896,21 @@ function makeLogButton(tok, i) {
   return b;
 }
 
+// Dedicated start-of-log button: seeks the cursor back to 0 (the solved
+// state). Move buttons can't express "back past move #1" — clicking button i
+// lands the cursor on i+1 — so without this the last step could never be
+// undone from the log.
+function makeStartButton() {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = '\u25B6\uFE0E'; // ▶ (text presentation, not emoji)
+  b.className = 'logbtn logbtn-start';
+  b.title = 'Step back to the solved state';
+  b.setAttribute('aria-label', 'Step back to the solved state');
+  b.addEventListener('click', () => seekTo(0));
+  return b;
+}
+
 // Move the highlight onto move i (0-based) in place — both log layouts —
 // without a full rebuild: relights the amber "current" button AND steps the
 // move-count readout onto the same move (i+1/length), so the counter and the
@@ -899,15 +921,25 @@ function setHl(i) {
   document.querySelectorAll('.logidx').forEach((el) => (el.innerHTML = (i + 1) + '/' + moveLog.length + ' <b>moves</b>'));
 }
 
+// Empty move-log hint (both footer and right-panel layouts): when the
+// controls are tucked away behind the tab, point at the tab instead of
+// saying "no moves yet".
+function emptyLogHint() {
+  return drawer.classList.contains('hidden')
+    ? 'Click tab on the left to show controls.'
+    : 'No moves yet.';
+}
+
 function renderFooterLog() {
   footerLog.innerHTML = '';
   if (moveLog.length === 0) {
     const span = document.createElement('span');
     span.className = 'log-placeholder';
-    span.textContent = 'No moves yet. Use buttons or 6 face keys to turn face (CW), Shift+key (CCW), Alt+key (180°).';
+    span.textContent = emptyLogHint();
     footerLog.appendChild(span);
     return;
   }
+  footerLog.appendChild(makeStartButton());
   moveLog.forEach((tok, i) => footerLog.appendChild(makeLogButton(tok, i)));
 }
 
@@ -916,6 +948,7 @@ function renderRightLog() {
   if (rightPanel.classList.contains('hidden')) return;
   if (moveLog.length === 0) {
     rlogEmpty.classList.remove('hidden');
+    rlogEmpty.firstElementChild.textContent = emptyLogHint(); // same drawer-aware hint as the footer
     return;
   }
   rlogEmpty.classList.add('hidden');
@@ -930,12 +963,15 @@ function renderRightLog() {
   rlogArea.removeChild(probe);
   const areaH = Math.max(btnH, rlogArea.clientHeight - 16); // minus rlogArea p-2 top+bottom
   const perCol = Math.max(1, Math.floor((areaH + LOG_GAP) / (btnH + LOG_GAP)));
-  for (let start = 0; start < moveLog.length; start += perCol) {
+  // start-of-log button first, then the move buttons, chunked into columns
+  const nodes = [makeStartButton()];
+  moveLog.forEach((tok, i) => nodes.push(makeLogButton(tok, i)));
+  for (let start = 0; start < nodes.length; start += perCol) {
     const col = document.createElement('div');
     col.className = 'flex flex-col gap-[2px]';
     col.style.width = LOG_BTN_W + 'px';
-    for (let i = start; i < Math.min(start + perCol, moveLog.length); i++) {
-      col.appendChild(makeLogButton(moveLog[i], i));
+    for (let i = start; i < Math.min(start + perCol, nodes.length); i++) {
+      col.appendChild(nodes[i]);
     }
     rlogArea.appendChild(col); // flex-row => columns grow to the right
   }
@@ -976,6 +1012,10 @@ moveLogBtns.forEach((b) => b.addEventListener('click', () => setVpsVisible(!vpsV
 function updateControls() {
   btnStepBack.disabled = cursor === 0;
   btnStepFwd.disabled = cursor >= moveLog.length;
+  // Solve is only meaningful on a scrambled cube — disable it whenever the
+  // live state is solved (fresh page, after Reset, after Scramble+Solve,
+  // or when stepping back to the start)
+  btnSolve.disabled = cube.isSolved();
 }
 
 async function runBusy(fn, busyStatus) {
@@ -1062,6 +1102,7 @@ async function doScramble() {
 }
 
 async function doSolve() {
+  if (cube.isSolved()) return; // keyboard shortcut can bypass the disabled button
   await runBusy(async () => {
     // narrow viewports only: wide (>= 650px) keeps the drawer in whatever state it is in
     if (window.innerWidth < DRAWER_NARROW_W) closeDrawer();
@@ -1279,9 +1320,9 @@ speedInput.addEventListener('input', () => {
 // - on load: closed when the viewport width < 650px or height < 342px
 //   (below 342 the single panel can't fit with the designed 8px gaps and
 //   its content clips under the tab strip — see DRAWER_SHORT_H)
-// - auto-close when a resize crosses 650px downward or 342px downward (a
-//   manual open is respected: resizes that stay on one side don't close it
-//   again)
+// - auto-close when a resize crosses 650px downward or 342px downward, and
+//   auto-open when a resize crosses 650px upward (a manual open is respected:
+//   resizes that stay on one side don't toggle it)
 // - tab click / C key toggle it; a manual open stays open until the next
 //   close trigger (another toggle, a narrow crossing, or scramble/solve)
 // - scramble/solve close it on start and it stays closed afterwards
@@ -1323,6 +1364,8 @@ function setDrawerHidden(hidden) {
   }
   drawer.classList.toggle('hidden', hidden);
   syncDrawerTab();
+  renderFooterLog();  // empty-log hint text depends on drawer state
+  renderRightLog();   // same for the right-panel move log (< 650px layouts)
 }
 function closeDrawer() { setDrawerHidden(true); }
 function drawerOnResize() {
@@ -1332,7 +1375,8 @@ function drawerOnResize() {
     // load: start closed when narrow, or when too short for the drawer content
     if (narrow || short) closeDrawer();
   } else {
-    if (narrow && !drawerNarrowSeen) closeDrawer(); // wide -> narrow crossing: auto-close
+    if (narrow && !drawerNarrowSeen) closeDrawer();          // wide -> narrow crossing: auto-close
+    else if (!narrow && drawerNarrowSeen) setDrawerHidden(false); // narrow -> wide crossing: auto-open
     if (short && !drawerShortSeen) closeDrawer();   // tall -> short crossing: auto-close
   }
   drawerNarrowSeen = narrow;

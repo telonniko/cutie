@@ -93,14 +93,15 @@ interaction (§5). It keys four independent switches on the viewport:
 | **Banner auto-hide** | `vh < 720` **and** first interaction already happened → `#bannerWrap.banner-hidden` (collapses 50px → 0 with a .35s height transition). At `vh ≥ 720` the banner is always in view. The `K` key overrides this manually (`bannerManual`) until the next `K` press. |
 | **Move Log dock** | `vh ≥ 650` → horizontal **footer** log shown, `#rightPanel` hidden; `vh < 650` → footer hidden and the **right panel** (vertical log card) shown. Exactly one of the two at a time. |
 | **Low-height drawer** | `vh < 520` (`LOW_H`) → the drawer shows **one panel at a time**, switched by the "One"/"Two" segmented tab strip (`#drawerTabStrip`); at `vh ≥ 520` both panels show stacked and the strip is hidden. |
-| **Drawer start / auto-close** | On load the drawer starts **closed** when `innerWidth < 650` (`DRAWER_NARROW_W`) **or** `innerHeight < 342` (`DRAWER_SHORT_H`); a resize crossing either threshold downward auto-closes an open drawer. |
+| **Drawer start / auto-close** | On load the drawer starts **closed** when `innerWidth < 650` (`DRAWER_NARROW_W`) **or** `innerHeight < 342` (`DRAWER_SHORT_H`); a resize crossing either threshold downward auto-closes an open drawer, and a resize crossing 650px **upward** (narrow → wide) auto-opens it. |
 
 ### Drawer width & height rules
 The drawer's open/closed state is width- **and** height-driven (§4): on load
 it starts **closed** when `window.innerWidth < 650` (`DRAWER_NARROW_W`) or
 `window.innerHeight < 342` (`DRAWER_SHORT_H` — below that the single
 low-height panel can't fit alongside the banner); a resize that crosses
-either threshold **downward** auto-closes an open drawer; a manual open is
+either threshold **downward** auto-closes an open drawer, and a resize that
+crosses 650px **upward** (narrow → wide) auto-opens it; a manual open is
 respected by later resizes that stay on one side; Scramble/Solve close it on
 start **only on narrow viewports** (`innerWidth < 650`) — wide viewports keep
 the drawer in whatever state it is in. Below 342px the banner and the drawer
@@ -185,8 +186,9 @@ The drawer stacks two sections:
    **Reset** (red) + **Help** (violet, 🛟) on the last row. All `.ctl` buttons
    get hover-lift / press-scale states, `touch-action: none` (matches `.fkey`
    — stops iOS from reading rapid taps as a double-tap zoom) and an
-   `opacity: .55; cursor: not-allowed` disabled style (only the Step buttons
-   ever disable, at the ends of the cursor). The pointer-triggered Step
+   `opacity: .55; cursor: not-allowed` disabled style (the Step buttons disable
+   at the ends of the cursor; **Solve** additionally dims while the cube is
+   solved). The pointer-triggered Step
    buttons also get a `.ctl.pressed` held state — blue border `#6ea8ff`,
    `scale(0.96)`, same look as `.fkey.pressed`.
 
@@ -207,8 +209,11 @@ same key twice in a row closes it (the chain resets on `C` and tab clicks).
 - **Load**: starts closed when `innerWidth < 650` **or** `innerHeight < 342`
   (first layout pass).
 - **Resize crossings** (wide → narrow, or tall → short): auto-close an open
-  drawer. Resizes that stay on one side do **not** re-close a manually opened
-  drawer.
+  drawer; a **narrow → wide** crossing (650px upward) auto-opens it. Resizes
+  that stay on one side do **not** toggle a manually opened drawer.
+- `setDrawerHidden()` re-renders **both move logs** after toggling, so the
+  empty-log hint (§5) flips with the drawer state: tab-pointing while hidden,
+  "No moves yet." while open.
 - **Tab click** or the **`C` key** toggle it (`C` works even while a turn is
   animating — it is UI-only).
 - **Scramble / Solve** call `closeDrawer()` on start **only when
@@ -244,14 +249,15 @@ same key twice in a row closes it (the chain resets on `C` and tab clicks).
 | Button | Action |
 |--------|--------|
 | **Scramble** | Closes the drawer **on narrow viewports** (`innerWidth < 650`; wide keeps the drawer in whatever state it is in), generates an 18–24 move scramble (`genScramble`), **replaces the whole log up front** (cursor 0), then animates each move advancing the cursor — so the log shows the full sequence at once and ends with cursor == log length. |
-| **Solve** | Closes the drawer **on narrow viewports** (`innerWidth < 650`, same rule as Scramble), computes `solveFacelets(stateStr)` via cubejs from the cube's **current** state. Over-cap answers (> `MAX_MOVES`) are refused with the toast *"unable to solve within 44 steps"* and status **"Unable to solve"**. Otherwise the log is replaced up front and animated like a scramble. |
+| **Solve** | Closes the drawer **on narrow viewports** (`innerWidth < 650`, same rule as Scramble), computes `solveFacelets(stateStr)` via cubejs from the cube's **current** state. **Disabled (dimmed) while the cube is solved** — fresh page, after Reset, after Scramble+Solve or stepping back to the start — and `doSolve()` early-returns, so even the `Alt+S` shortcut is a no-op on a solved cube. Over-cap answers (> `MAX_MOVES`) are refused with the toast *"unable to solve within 44 steps"* and status **"Unable to solve"**. Otherwise the log is replaced up front and animated like a scramble. |
 | **← Step** | Animate the inverse of `moveLog[cursor-1]`, cursor−1. The undone move **stays in the log** to replay. Disabled at cursor 0; a tap during an animation is silently ignored by the busy guard (§7). Fires on `pointerup` like a face key. |
 | **Step →** | Animate `moveLog[cursor]`, cursor+1. Disabled at the end of the log; a tap during an animation is silently ignored by the busy guard. Refuses (toast) at the cap. Fires on `pointerup` like a face key. |
 | **Reset** | Instant: new `Cube()`, rebuild meshes from the solved facelet string, clear the log, status "Solved". Ignored while `busy`. |
 | **Help** | Toggles the keyboard-shortcuts help overlay (§5); the `?` / `H` keys do the same. |
 
-`updateControls()` mirrors only the **cursor** into the buttons: the Step
-buttons disable at their ends (nothing to step back/forward). Nothing is
+`updateControls()` mirrors the **cursor** and the **solved state** into the
+buttons: the Step buttons disable at their ends (nothing to step back/forward)
+and **Solve disables whenever `cube.isSolved()`**. Nothing is
 visually disabled while `busy` — the `runBusy` guard silently ignores
 clicks/keys during an animation, so dimming the panel on every quick face
 turn would only make it flicker.
@@ -294,16 +300,20 @@ One continuous edge-to-edge strip (`h-[50px]`,
   a hairline divider, then `#footerLog`: a **wrapping centered row** of move
   buttons (`flex-wrap`, 3px row gaps) that grows downward and only scrolls
   once the footer hits its 32vh cap (`overflow-y-auto` + `min-h-0`). Empty
-  state placeholder: *"No moves yet. Use buttons or 6 face keys to turn face
-  (CW), Shift+key (CCW), Alt+key (180°)."*
+  state placeholder is **drawer-aware** (`emptyLogHint()`): *"Click tab on the
+  left to show controls."* while the drawer is hidden, *"No moves yet."*
+  when it is open — `setDrawerHidden()` re-renders the dock so the hint flips
+  with the tab.
 - **Right panel (vertical, `vh < 650`)**: an `aside` inset 4px from the
   stage's right edge holding a glassy card: a **vertical meta column**
   (`writing-mode: vertical-rl` + `rotate(180deg)`, so the DOM's last child
   renders on top): **MOVE LOG** button on top, debug `vps` in the middle, move
   index at the bottom; a vertical divider; then either the centered vertical
-  *"No moves yet."* placeholder (`#rlogEmpty`, also vertical writing-mode) or
-  `#rlogArea` — a **column-major** flow of move buttons: explicit flex columns
-  (24px wide, 2px gaps) filled top→bottom then rightward. The per-column
+  placeholder (`#rlogEmpty`, also vertical writing-mode, carrying the same
+  drawer-aware hint text as the footer) or `#rlogArea` — a **column-major**
+  flow led by the violet start button: explicit flex columns
+  (24px wide, 2px gaps) filled top→bottom then rightward, with
+  `makeStartButton()` as the first node. The per-column
   capacity is **measured live** with a probe `.logbtn` (real rendered height,
   `LOG_BTN_H = 24` only as fallback):
   `perCol = max(1, floor((areaH + 2) / (btnH + 2)))`.
@@ -316,6 +326,13 @@ One continuous edge-to-edge strip (`h-[50px]`,
   never disagree while a turn is in flight. **Every button is clickable**:
   it calls `seekTo(i + 1)`, animating forward or backward to that step
   (title "Step cursor to this move").
+- **Start-of-log button** (`.logbtn-start`, both docks): a violet ▶ (`#34304d`
+  fill, `rgba(167,139,250,.4)` border, `#c4b5fd` glyph) rendered as the
+  **first node** of every log, ahead of the move buttons. Move buttons can't
+  express "back past move #1" (clicking button *i* lands the cursor on
+  *i+1*), so without it the last step could never be undone from the log;
+  clicking it calls `seekTo(0)` (title / aria-label "Step back to the solved
+  state").
 
 ### Debug vp-size display
 Hidden by default. Toggled by the **`V` key** or by clicking either
@@ -434,6 +451,8 @@ the in-flight highlighted move; null when idle).
 - **Log-button clicks seek**: `seekTo(target)` clamps to `[0, log length]`
   (and to `MAX_MOVES`) and animates forward or backward one move at a time,
   re-rendering after each — so clicking any log button jumps the cursor there.
+  The violet start-of-log button is simply `seekTo(0)` — the only way back to
+  the solved state from inside the log.
 - **In-flight highlight**: `setHl(i)` lights move `i` amber and steps the
   docks' index onto it *before* the animation starts (and `hl` resets to null
   after), so the lit button and the move count always match the turning layer.
@@ -516,19 +535,22 @@ everything else is paused until it closes.
 
 The shots depict the **current build** and are captured with `agent-browser`
 (§9), in gallery order **desktop → landscape → portrait**: desktop — initial
-load (hint pill up, drawer open, banner in view, footer-log placeholder) and
-the help overlay after the first interaction (hint dismissed, the `?` / `H`
-modal open over the unchanged chrome); landscape — after the first
-interaction (banner auto-hidden, drawer closed under 342px, right-docked
-vertical log), the low-height control panel via the arrow tab (the “Two”
-segment is the default), mid-scramble frozen at the fifth step with
-`?screenshot_debug` (two-column right log at 5/23, amber in-flight move),
-and solved (the 22-move cubejs solution at 22/22, last move amber); portrait
-— initial load (closed drawer with its three-arrow tab, hint pill, footer-log
-placeholder), drawer open (both panels stacked), mid-scramble frozen at the
-fifth step (footer log at 5/22, amber in-flight move). Captions and alt text
-describe this UI; regenerate them anytime with `agent-browser` — no repo
-tooling needed.
+load (hint pill up, drawer open, banner in view, footer-log placeholder "No
+moves yet.", dimmed Solve) and the help overlay after the first interaction
+(hint dismissed, the `?` / `H` modal open over the unchanged chrome);
+landscape — after the first interaction (banner auto-hidden, drawer closed
+under 342px, right-docked vertical log showing the tab-pointing placeholder),
+the low-height control panel via the arrow tab (the “Two” segment is the
+default, Solve dimmed on the solved cube), mid-scramble frozen at the fifth
+step with `?screenshot_debug` (two-column right log at 5/20 led by the violet
+▶ start button, amber in-flight move), and solved (the 22-move cubejs
+solution at 22/22 led by ▶, last move amber); portrait — initial load (closed
+drawer with its three-arrow tab, hint pill, footer-log placeholder "Click
+tab on the left to show controls."), drawer open (both panels stacked,
+footer placeholder flips to "No moves yet.", Solve dimmed), mid-scramble
+frozen at the fifth step (footer log led by ▶ at 5/20, amber in-flight move).
+Captions and alt text describe this UI; regenerate them anytime with
+`agent-browser` — no repo tooling needed.
 
 ---
 
@@ -577,8 +599,8 @@ notation and the cap's refusal toasts, a how-it-works section and a tech list
   detaches itself.
 - **Busy gate**: `runBusy()` serializes all mutating actions and silently
   ignores re-entry — the control buttons are never visually disabled while
-  busy (only the Step buttons reflect the cursor); `C`/`K`/`V`/`1`/`2`
-  bypass it (UI-only).
+  busy (only the Step buttons reflect the cursor and Solve reflects the
+  solved state); `C`/`K`/`V`/`1`/`2` bypass it (UI-only).
 - **Help overlay is modal**: `?` / `H` or the Help button open it; while open
   every other shortcut is paused; Esc / × / backdrop close it.
 - **In-flight highlight**: `setHl(i)` lights move `i` amber and steps the
@@ -588,5 +610,8 @@ notation and the cap's refusal toasts, a how-it-works section and a tech list
   for capture (§9).
 - **Two log docks, one renderer**: `renderLog()` writes both the footer and
   right-panel logs plus the shared `cursor/total` index and Moves counter;
-  layout picks which dock is visible.
+  layout picks which dock is visible. Every log render puts
+  `makeStartButton()` (violet ▶, `seekTo(0)`) first and the empty-state
+  placeholder is drawer-aware (`emptyLogHint()`), re-rendered by
+  `setDrawerHidden()` when the tab toggles.
 - **All code well-commented**, free of placeholder or missing functions.

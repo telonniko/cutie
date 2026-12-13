@@ -48,11 +48,13 @@ locally with no server.
    for a half turn. Drag the cube to orbit, scroll (or pinch) to zoom.
 4. **Solve it.** Click **Solve** (or `Alt+S`): cubejs computes the solution
    from the cube's current state and animates it step by step, so the log shows
-   the exact solve sequence. Solutions longer than the 44-step limit are
+   the exact solve sequence. Solve stays dimmed while the cube is solved —
+   there is nothing to solve. Solutions longer than the 44-step limit are
    refused with an "Unable to solve" status.
 5. **Walk the history.** `← Step` / `Step →` (or the arrow keys) step one move
    back or forward — and **clicking any move-log button** jumps the cursor
-   straight to that step, animating forward or backward to it.
+   straight to that step, animating forward or backward to it. The violet **▶**
+   at the head of the log steps all the way back to the solved state.
 6. **Reset.** The **Reset** button (or `0`) snaps back to solved instantly.
 7. **Set the pace.** The Animation Speed slider (0.3×–3×) scales every turn.
 8. **Get help.** Press `?` or `H` (or click the violet **Help** button) to open
@@ -70,7 +72,8 @@ locally with no server.
 - **Control drawer** (left edge): the face-key grid (CW / CCW / HALF columns),
   the Animation Speed slider, and the six action buttons (Scramble, Solve,
   ← Step, Step →, Reset and the violet Help). The arrow tab toggles it; it
-  starts closed on viewports narrower than 650px or shorter than 342px, and
+  starts closed on viewports narrower than 650px or shorter than 342px, a
+  resize that crosses 650px upward re-opens it automatically, and
   Scramble/Solve close it only on narrow viewports (under 650px wide) —
   wider viewports keep the drawer in whatever state it is in.
   Below 520px viewport height the drawer shows one panel at a time — the
@@ -82,10 +85,13 @@ locally with no server.
   `?` / `H` again. While it is open the other shortcuts are paused.
 - **Move log**: a horizontal log docked along the bottom on viewports 650px
   tall or taller; below that height it re-docks as a vertical card on the
-  right edge. Buttons are colored by cursor position (applied / current /
+  right edge. A violet **▶** button at the head of the log steps back to the
+  solved state; buttons are colored by cursor position (applied / current /
   pending) and are clickable to seek; while a turn is in flight the lit
   (current) button and the move count step onto the turning move *before* its
-  animation starts. Applied steps are capped at **44**.
+  animation starts. While empty, the placeholder points at the drawer tab
+  ("Click tab on the left to show controls.") whenever the controls are tucked
+  away, and reads "No moves yet." otherwise. Applied steps are capped at **44**.
 - **3D viewport**: drag to orbit, scroll/pinch to zoom (damped OrbitControls).
   The "Drag to orbit · Scroll to zoom" hint fades away on the first
   interaction.
