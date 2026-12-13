@@ -1,0 +1,27 @@
+{
+  "name": "cutie",
+  "version": "1.0.0",
+  "description": "**Cutie** is a single-file, fully client-side 3D Rubik's Cube simulation and solver, *homegrown* with Qwen4-35B-A3B. [Try it here](https://telonniko.github.io/cutie/). It renders a real 3×3×3 cube in your browser with **Three.js**, lets you scramble and turn it by hand, and then uses **[cubejs](https://www.cs.usc.edu/~pwadler/cubelys/cubejs.html)** to compute and animate the exact sequence of moves that solves it — step by step, on screen.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/telonniko/cutie.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/telonniko/cutie/issues"
+  },
+  "homepage": "https://github.com/telonniko/cutie#readme",
+  "devDependencies": {
+    "cubejs": "^1.1.0"
+  }
+}
