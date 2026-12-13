@@ -14,15 +14,15 @@ Everything runs locally: no backend. Just open `index.html`.
 
 ## Screenshots
 
-Eight shots of the app — desktop (1024×768) plus the iPhone Pro Max viewports,
-portrait (440×795) and landscape (832×330) — captured with the `agent-browser`
-tool:
+Nine shots of the app — desktop (1024×768) ×2 plus the iPhone 17 Pro Max
+viewports, portrait (440×795) and landscape (832×330) — captured with the
+`agent-browser` tool:
 
 | Portrait (440×795) | Landscape (832×330) |
 |:--:|:--:|
 | ![Portrait — initial load](docs/screenshots/pro-portrait-1.png) | ![Landscape — after first interaction](docs/screenshots/pro-landscape-1.png) |
 
-Open the [gallery](docs/screenshots/index.html) for all eight captioned shots.
+Open the [gallery](docs/screenshots/index.html) for all nine captioned shots.
 
 ---
 
@@ -55,6 +55,9 @@ locally with no server.
    straight to that step, animating forward or backward to it.
 6. **Reset.** The **Reset** button (or `0`) snaps back to solved instantly.
 7. **Set the pace.** The Animation Speed slider (0.3×–3×) scales every turn.
+8. **Get help.** Press `?` or `H` (or click the violet **Help** button) to open
+   the keyboard-shortcuts overlay; `Esc`, the × button, a backdrop click or
+   `?` / `H` again closes it.
 
 ---
 
@@ -62,17 +65,26 @@ locally with no server.
 
 - **Top banner** (50px): glyph logo, the "Cutie" wordmark with its credit, and
   a status pill (colored dot + status + live move count). On viewports shorter
-  than 720px the banner auto-hides on the first interaction to free space.
+  than 720px the banner auto-hides on the first interaction to free space; the
+  `K` key toggles it manually at any size above the minimum viewport.
 - **Control drawer** (left edge): the face-key grid (CW / CCW / HALF columns),
-  the Animation Speed slider, and the five action buttons. The arrow tab
-  toggles it; it starts closed on viewports narrower than 650px, auto-closes
-  when resized narrower, and Scramble/Solve close it and leave it closed.
-  Below 520px viewport height the drawer shows one panel at a time, switched
-  by the "One"/"Two" segmented tabs (keys `1`/`2`).
+  the Animation Speed slider, and the six action buttons (Scramble, Solve,
+  ← Step, Step →, Reset and the violet Help). The arrow tab toggles it; it
+  starts closed on viewports narrower than 650px or shorter than 342px, and
+  Scramble/Solve close it and leave it closed.
+  Below 520px viewport height the drawer shows one panel at a time — the
+  control card first — switched by the "One"/"Two" segmented tabs; the keys
+  `1`/`2` also toggle the drawer and select the shown panel.
+- **Help overlay**: a modal listing every keyboard shortcut, grouped into
+  **Cube moves**, **Controls**, **Panels** and **Display**. Opened with `?` /
+  `H` or the Help button; closed with `Esc`, the × button, a backdrop click or
+  `?` / `H` again. While it is open the other shortcuts are paused.
 - **Move log**: a horizontal log docked along the bottom on viewports 650px
   tall or taller; below that height it re-docks as a vertical card on the
   right edge. Buttons are colored by cursor position (applied / current /
-  pending) and are clickable to seek. Applied steps are capped at **44**.
+  pending) and are clickable to seek; while a turn is in flight the lit
+  (current) button and the move count step onto the turning move *before* its
+  animation starts. Applied steps are capped at **44**.
 - **3D viewport**: drag to orbit, scroll/pinch to zoom (damped OrbitControls).
   The "Drag to orbit · Scroll to zoom" hint fades away on the first
   interaction.
@@ -95,7 +107,9 @@ locally with no server.
 | `0` | Reset |
 | `→` / `←` | Step forward / step backward |
 | `C` | Toggle the control drawer |
-| `1` / `2` | Drawer panel tabs (low-height viewports only) |
+| `1` / `2` | Toggle the drawer; in short viewports also select the shown panel (same key twice in a row closes it) |
+| `?` / `H` | Toggle the keyboard-shortcuts help overlay |
+| `K` | Toggle the top banner |
 | `V` | Toggle the debug viewport-size display |
 
 ---
