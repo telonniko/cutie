@@ -61,12 +61,21 @@ document describes it section by section, as built.
      (`#viewport3d`, `flex-1 min-w-0 relative`) and the **right panel**
      (`#rightPanel`, the vertical Move Log card).
   3. **`#footer`** — the horizontal Move Log, `shrink-0`, `max-h-[32vh]`.
-- The WebGL canvas fills `#viewport3d` exactly (`renderer.setSize` from the
-  element's client box via a `ResizeObserver` on it, pixel ratio capped at
-  `min(devicePixelRatio, 2)`); the cube is centered in that viewport by the
-  camera target. There is **no empty-rectangle band math** — the flex
-  layout *is* the band math: shrinking/hiding a panel simply gives the viewport
-  more room.
+- The WebGL canvas is **full-bleed under the drawer tab**: `resizeRenderer()`
+  extends `#viewport3d` left by exactly the drawer tab's width
+  (`viewportEl.style.marginLeft = '-ext'`, where `ext = #drawerTab.offsetWidth`)
+  so the scene also shows in the tab column above/below the tab button — the
+  cube is no longer cut at a straight line at the viewport edge. A **camera
+  view offset** (`camera.setViewOffset(w, h, -ext/2, 0, w, h)`) shifts the
+  frustum right by half the extension, so the cube stays centered over the
+  principal window (the region it was centered in before) at the exact old
+  pixel scale — no distortion. The hint pill and toast are re-centered over
+  the principal window (`left = (ext + w) / 2`). The renderer is sized from
+  the element's client box with pixel ratio capped at `min(devicePixelRatio,
+  2)`, driven by a `ResizeObserver` on **both** `#viewport3d` and
+  `#drawerTab` (the tab width can change with fonts/zoom). There is **no
+  empty-rectangle band math** — the flex layout *is* the band math: shrinking/
+  hiding a panel simply gives the viewport more room.
 - **Minimum-viewport guard**: below **390×316** (`MIN_W`/`MIN_H`) the stage is
   `hidden` and a fixed full-screen `#tooSmall` overlay (z-50, `#0a0f1a`
   background, neutral-800 card with a red left border, `whitespace-pre-line`)
@@ -342,7 +351,8 @@ layout 300ms later.
 `#helpOverlay` — a modal (`role="dialog"`, `aria-modal`, translucent backdrop)
 centered over the stage, holding `#helpPanel`: a scrollable card titled
 **Keyboard shortcuts** with every shortcut grouped into **Cube moves**,
-**Controls**, **Panels** and **Display**, a × close button and the footer note
+**Controls**, **Panels** and **Display**, a dark-red × close button
+(`bg-[#5c2430]`, text `#f3b6bd`, hover `#71303d`) and the footer note
 *"Press ? or H again, or Esc, to close."* Opened by the violet **Help**
 button in the drawer (`#btnHelp`) or the **`?` / `H` keys**; closed by `Esc`,
 `?` / `H` again, the × button or a backdrop click. While open it is **modal
@@ -546,8 +556,9 @@ notation and the cap's refusal toasts, a how-it-works section and a tech list
   modules through the import map; the core is a classic script exposing
   `CutieCore`.
 - **Flex layout, not band math**: banner (50px) / middle row (drawer |
-  viewport | right log) / footer log; the canvas fills the viewport element
-  and a `ResizeObserver` keeps the renderer in sync. Height thresholds: 720
+  viewport | right log) / footer log; the canvas is full-bleed under the
+  drawer tab with a compensating `camera.setViewOffset`, and `ResizeObserver`s
+  on the viewport and the tab keep the renderer in sync. Height thresholds: 720
   (banner auto-hide), 650 (footer vs right log), 520 (drawer One/Two tabs),
   342 (drawer starts closed; banner–drawer exclusivity); width threshold: 650
   (drawer starts closed below it).
